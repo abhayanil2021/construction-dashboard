@@ -12,7 +12,6 @@ import ProjectMaster from "./pages/ProjectMaster";
 import ProjectDetails from "./pages/ProjectDetails";
 import BoqPage from "./pages/BoqPage";
 import WorkOrdersPage from "./pages/WorkOrdersPage";
-import CreateWorkOrder from "./pages/oldCreateWorkOrder";
 import AssignBoqPage from "./pages/AssignBoqPage";
 import { WorkOrderProvider } from "./context/WorkOrderContext";
 import UploadWorkOrder from "./pages/UploadWorkOrder";
@@ -44,7 +43,6 @@ function App() {
           <Route path="/work-orders/:projectId/:workOrderId/material" element={<ProtectedRoute allowedRole="site_engineer"><MaterialConsumption /></ProtectedRoute>} />
           <Route path="/work-orders/:projectId/:workOrderId" element={<ProtectedRoute allowedRole="office_staff"><ViewWorkOrder /></ProtectedRoute>} />
           <Route path="/work-orders/:projectId/upload" element={<ProtectedRoute allowedRole="office_staff"><UploadWorkOrder /></ProtectedRoute>} />
-          <Route path="/work-orders/:projectId/create" element={<CreateWorkOrder />} />
           <Route path="/work-orders/:projectId/assign-boq" element={<AssignBoqPage />} />
           <Route path="/engineer/work-orders/:workOrderId" element={<ProtectedRoute allowedRole="site_engineer"><EngineerWorkOrders /></ProtectedRoute>} />
           <Route path="/work-orders/:projectId" element={<ProtectedRoute allowedRole="office_staff"><WorkOrdersPage /></ProtectedRoute>} />
