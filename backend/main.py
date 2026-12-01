@@ -406,6 +406,13 @@ def reset_company_data():
                            
                                                                
 
+        # Clear all uploaded BOQ workbooks when company data is reset.
+        # This matches the directory used by _boq_project_folder().
+        boq_folder = os.path.join("uploads", "boq")
+        if os.path.exists(boq_folder):
+            shutil.rmtree(boq_folder)
+        os.makedirs(boq_folder, exist_ok=True)
+
         conn.commit()
 
         return {
