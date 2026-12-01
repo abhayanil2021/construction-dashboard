@@ -1,11 +1,32 @@
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/
+venv/
 
-# Debug
-debug.txt
-backend/debug.txt
+# Generated files
+backend/generated_excels/
+backend/work_order_debug.txt
 
-# Uploaded files
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Local database and recovered data
+database/
+*.db
+*.sqlite
+*.sqlite3
+recovered.sql
+
+# Windows shortcuts
+*.lnk
+
+# All uploaded project documents
 backend/uploads/
 backend/backend/uploads/
