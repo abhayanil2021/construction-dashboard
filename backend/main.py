@@ -64,6 +64,47 @@ def create_generated_work_order_tables():
     cursor = conn.cursor()
 
     cursor.execute("""
+        CREATE TABLE IF NOT EXISTS generated_work_orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_id TEXT NOT NULL,
+            contractor_name TEXT NOT NULL,
+            rate REAL DEFAULT 0,
+            approved_rate REAL DEFAULT 0,
+            start_date TEXT,
+            end_date TEXT,
+            duration TEXT,
+            status TEXT DEFAULT 'Pending Approval',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            skilled_workers INTEGER DEFAULT 0,
+            unskilled_workers INTEGER DEFAULT 0,
+            semi_skilled_workers INTEGER DEFAULT 0,
+            remark TEXT DEFAULT '',
+            approved_at TEXT
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS generated_work_order_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            generated_work_order_id INTEGER NOT NULL,
+            sl_no TEXT,
+            boq_row_id TEXT,
+            description TEXT,
+            unit TEXT,
+            quantity REAL DEFAULT 0,
+            boq_rate REAL DEFAULT 0,
+            negotiable_rate REAL DEFAULT 0,
+            approved_rate REAL DEFAULT 0,
+            amount REAL DEFAULT 0,
+
+            FOREIGN KEY (generated_work_order_id)
+                REFERENCES generated_work_orders(id)
+                ON DELETE CASCADE
+        )
+    """)
+
+
+    cursor.execute("""
         CREATE TABLE IF NOT EXISTS generated_work_order_materials (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             generated_work_order_id INTEGER NOT NULL,
