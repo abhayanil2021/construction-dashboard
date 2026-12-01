@@ -42,6 +42,47 @@ def create_users_table():
 
 
 create_users_table()
+def create_default_users():
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    users = [
+        ("Admin User", "admin01", os.getenv("ADMIN_PASSWORD"), "admin"),
+        ("Site Engineer", "eng01", os.getenv("ENGINEER_PASSWORD"), "site_engineer"),
+        ("Office Staff", "office01", os.getenv("OFFICE_PASSWORD"), "office_staff")
+    ]
+
+    try:
+        for name, user_id, password, role in users:
+            if not password:
+                raise RuntimeError(f"Missing password environment variable for {user_id}")
+
+            cursor.execute("""
+                SELECT id FROM users WHERE user_id = ?
+            """, (user_id,))
+
+            if cursor.fetchone():
+                continue
+
+            password_hash = bcrypt.hashpw(
+                password.encode(),
+                bcrypt.gensalt()
+            ).decode()
+
+            cursor.execute("""
+                INSERT INTO users (name, user_id, password_hash, role)
+                VALUES (?, ?, ?, ?)
+            """, (name, user_id, password_hash, role))
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+create_default_users()
 class ProjectRequest(BaseModel):
     project_id: str
     project_name: str
