@@ -22,6 +22,7 @@ DATABASE_PATH = os.path.join(
     "database",
     "database.db"
 )
+os.makedirs(os.path.dirname(DATABASE_PATH), exist_ok=True)
 class ProjectRequest(BaseModel):
     project_id: str
     project_name: str
