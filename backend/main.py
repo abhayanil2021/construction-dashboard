@@ -23,6 +23,25 @@ DATABASE_PATH = os.path.join(
     "database.db"
 )
 os.makedirs(os.path.dirname(DATABASE_PATH), exist_ok=True)
+def create_users_table():
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            user_id TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL
+        )
+    """)
+
+    conn.commit()
+    conn.close()
+
+
+create_users_table()
 class ProjectRequest(BaseModel):
     project_id: str
     project_name: str
