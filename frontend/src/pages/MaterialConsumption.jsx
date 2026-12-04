@@ -9,6 +9,27 @@ import {
 } from "react-router-dom";
 import API_BASE from "../config/api";
 
+// Read JSON safely, including error responses that aren't valid JSON.
+async function readApiResponse(response) {
+  const body = await response.text();
+  if (!body) return {};
+  try {
+    return JSON.parse(body);
+  } catch {
+    return { detail: body };
+  }
+}
+
+// Accept a direct array or a commonly used API response wrapper.
+function responseArray(payload, keys = []) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== "object") return [];
+  for (const key of keys) {
+    if (Array.isArray(payload[key])) return payload[key];
+  }
+  return [];
+}
+
 export default function MaterialConsumption() {
   const navigate = useNavigate();
 
@@ -43,6 +64,7 @@ export default function MaterialConsumption() {
 
   const [history, setHistory] =
     useState([]);
+  const [loadError, setLoadError] = useState("");
 const [selectedHistoryIds, setSelectedHistoryIds] =
   useState([]);
 
@@ -62,6 +84,7 @@ const [selectedHistoryIds, setSelectedHistoryIds] =
 
   const loadPage = async () => {
     setLoading(true);
+    setLoadError("");
 
     try {
 
@@ -77,7 +100,7 @@ const [selectedHistoryIds, setSelectedHistoryIds] =
       }
 
       const workOrderData =
-        await workOrderResponse.json();
+        await readApiResponse(workOrderResponse);
 
       setWorkOrder(
         workOrderData.header || {}
@@ -95,12 +118,14 @@ const [selectedHistoryIds, setSelectedHistoryIds] =
       }
 
       const materialsData =
-        await materialsResponse.json();
+        await readApiResponse(materialsResponse);
 
-      const materialList =
-        Array.isArray(materialsData)
-          ? materialsData
-          : materialsData.materials || [];
+      const materialList = responseArray(materialsData, [
+        "materials",
+        "items",
+        "records",
+        "allocated_materials",
+      ]);
 
       setAllocatedMaterials(
         materialList
@@ -111,25 +136,34 @@ const [selectedHistoryIds, setSelectedHistoryIds] =
           `${API_BASE}/material-consumption/${workOrderId}`
         );
 
-      if (historyResponse.ok) {
-        const historyData =
-          await historyResponse.json();
+      const historyData =
+        await readApiResponse(historyResponse);
 
-        setHistory(
-          Array.isArray(historyData)
-            ? historyData
-            : []
+      if (!historyResponse.ok) {
+        throw new Error(
+          historyData.detail ||
+          `Could not load consumption history (HTTP ${historyResponse.status}).`
         );
-      } else {
-        setHistory([]);
       }
+
+      const historyList = responseArray(historyData, [
+        "history",
+        "consumption",
+        "entries",
+        "records",
+        "items",
+        "data",
+      ]);
+
+      setHistory(historyList);
+      setSelectedHistoryIds([]);
     } catch (error) {
       console.error(
         "Material Consumption Load Error:",
         error
       );
 
-      alert(
+      setLoadError(
         error.message ||
         "Could not load material consumption."
       );
@@ -153,8 +187,10 @@ const formatConsumptionDateTime = (createdAt) => {
     }
 
     try {
+        const normalized = String(createdAt).replace(" ", "T");
+        const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized);
         const utcDate = new Date(
-            createdAt.replace(" ", "T") + "Z"
+            hasTimezone ? normalized : `${normalized}Z`
         );
 
         if (isNaN(utcDate.getTime())) {
@@ -363,7 +399,7 @@ for (const material of materials) {
         );
 
       const data =
-        await response.json();
+        await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(
@@ -418,7 +454,7 @@ for (const material of materials) {
         );
 
       const data =
-        await response.json();
+        await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(
@@ -488,7 +524,7 @@ const deleteSelectedEntries = async () => {
         }
       );
 
-      const data = await response.json();
+      const data = await readApiResponse(response);
 
       if (!response.ok) {
         throw new Error(
@@ -539,7 +575,7 @@ const deleteAllEntries = async () => {
       }
     );
 
-    const data = await response.json();
+    const data = await readApiResponse(response);
 
     if (!response.ok) {
       throw new Error(
@@ -655,6 +691,27 @@ const deleteAllEntries = async () => {
           </>
         )}
       </div>
+
+      {loadError && (
+        <div
+          style={{
+            background: "#fee2e2",
+            color: "#991b1b",
+            padding: "15px",
+            borderRadius: "8px",
+            marginBottom: "20px",
+          }}
+        >
+          <strong>Could not load this page:</strong> {loadError}
+          <button
+            type="button"
+            onClick={loadPage}
+            style={{ marginLeft: "12px", padding: "7px 12px", cursor: "pointer" }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <div
         style={{
@@ -1142,7 +1199,7 @@ const deleteAllEntries = async () => {
   }}
 >
   {formatConsumptionDateTime(
-    entry.created_at
+    entry.created_at || entry.createdAt || entry.entry_date || entry.date
   )}
 </td>
 

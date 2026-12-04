@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import API_BASE from "../config/api";
@@ -10,11 +10,7 @@ export default function EngineerMaterialConsumption() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    useEffect(() => {
-        loadApprovedWorkOrders();
-    }, []);
-
-    const loadApprovedWorkOrders = async () => {
+    const loadApprovedWorkOrders = useCallback(async () => {
         try {
             setLoading(true);
             setError("");
@@ -23,44 +19,80 @@ export default function EngineerMaterialConsumption() {
                 `${API_BASE}/generated-work-orders`
             );
 
-            const data = await response.json();
+            // Read as text first so a non-JSON server error does not hide
+            // the actual HTTP status behind a JSON parsing exception.
+            const responseText = await response.text();
+            let data = null;
+
+            if (responseText) {
+                try {
+                    data = JSON.parse(responseText);
+                } catch {
+                    throw new Error(
+                        `The server returned an unreadable response (HTTP ${response.status}).`
+                    );
+                }
+            }
 
             if (!response.ok) {
+                const detail =
+                    data && typeof data === "object"
+                        ? data.detail || data.message
+                        : null;
+
                 throw new Error(
-                    data.detail ||
-                    "Failed to load work orders."
+                    detail ||
+                    `Failed to load work orders (HTTP ${response.status}).`
                 );
             }
 
-            const approvedOrders = Array.isArray(data)
-                ? data.filter(
-                      (order) =>
-                          order.status === "Approved"
-                  )
-                : [];
+            if (!Array.isArray(data)) {
+                throw new Error(
+                    "The work-orders API did not return a list. Check GET /generated-work-orders in the backend."
+                );
+            }
+
+            const approvedOrders = data.filter((order) => {
+                const status = String(order?.status ?? "")
+                    .trim()
+                    .toLowerCase();
+
+                return status === "approved";
+            });
 
             setWorkOrders(approvedOrders);
         } catch (err) {
-            console.error(err);
-
+            console.error("Failed to load approved work orders:", err);
+            setWorkOrders([]);
             setError(
-                err.message ||
-                "Failed to load approved work orders."
+                err instanceof Error
+                    ? err.message
+                    : "Failed to load approved work orders."
             );
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        loadApprovedWorkOrders();
+    }, [loadApprovedWorkOrders]);
 
     const openMaterialConsumption = (workOrder) => {
-        if (!workOrder) {
+        if (!workOrder?.project_id || workOrder?.id == null) {
+            setError(
+                "This work order is missing its project ID or work-order ID. Please check the work-order record."
+            );
             return;
         }
 
-        window.open(
-            `/work-orders/${workOrder.project_id}/${workOrder.id}/material`,
-            "_blank"
-        );
+        const projectId = encodeURIComponent(workOrder.project_id);
+        const workOrderId = encodeURIComponent(workOrder.id);
+        const targetUrl =
+            `/work-orders/${projectId}/${workOrderId}/material`;
+
+        // Open directly from the click handler so browsers do not block it.
+        window.open(targetUrl, "_blank", "noopener,noreferrer");
     };
     return (
         <div
