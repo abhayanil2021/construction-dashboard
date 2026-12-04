@@ -431,21 +431,7 @@ def reset_company_data():
             DELETE FROM generated_work_orders
         """)
 
-                                                               
-                                 
-                                                               
-
-        cursor.execute("""
-            DELETE FROM ra_bill_items
-        """)
-
-                                                               
-                            
-                                                               
-
-        cursor.execute("""
-            DELETE FROM ra_bills
-        """)
+                                            
                                                            
         cursor.execute("""
         SELECT name
@@ -496,8 +482,6 @@ def reset_company_data():
                 'generated_work_area_progress',
                 'generated_work_order_items',
                 'generated_work_orders',
-                'ra_bill_items',
-                'ra_bills',
                 'work_order_items',
                 'work_orders',
                 'project_master',
