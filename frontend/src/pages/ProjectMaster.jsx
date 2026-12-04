@@ -24,7 +24,7 @@ export default function ProjectMaster() {
       setLoading(true);
       setError("");
 
-      const response = await fetch(`${API}/projects`);
+      const response = await fetch(`${API_BASE}/projects`);
       if (!response.ok) {
         throw new Error("Unable to load projects.");
       }
@@ -62,7 +62,7 @@ export default function ProjectMaster() {
     try {
       setSaving(true);
 
-      const response = await fetch(`${API}/projects`, {
+      const response = await fetch(`${API_BASE}/projects`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -97,7 +97,7 @@ export default function ProjectMaster() {
 
     try {
       const response = await fetch(
-        `${API}/projects/${encodeURIComponent(id)}`,
+        `${API_BASE}/projects/${encodeURIComponent(id)}`,
         { method: "DELETE" }
       );
 
