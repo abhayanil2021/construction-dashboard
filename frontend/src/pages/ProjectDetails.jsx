@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
-const API = "http://127.0.0.1:8000";
+import API_BASE from "../config/api";
 
 export default function ProjectDetails() {
     const { projectId } = useParams();

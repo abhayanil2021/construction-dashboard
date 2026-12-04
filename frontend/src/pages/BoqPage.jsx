@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-
-const API = "http://127.0.0.1:8000";
+import API_BASE from "../config/api";
 
 const ui = {
   page: { minHeight: "100vh", background: "#eef2f7", color: "#101828", padding: "14px 22px 40px", boxSizing: "border-box", fontFamily: "Inter, Arial, sans-serif" },

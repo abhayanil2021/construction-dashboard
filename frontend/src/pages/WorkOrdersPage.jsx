@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import "../styles/Dashboard.css";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-const API = "http://127.0.0.1:8000";
+import API_BASE from "../config/api";
 
 const STATUS_STYLES = {
     Open: "status-pill--open",

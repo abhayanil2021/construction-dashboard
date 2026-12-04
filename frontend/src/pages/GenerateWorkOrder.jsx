@@ -1,7 +1,7 @@
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 
-const API_BASE = "http://127.0.0.1:8000";
+import API_BASE from "../config/api";
 
 function getField(item, aliases) {
     if (!item) return "";
