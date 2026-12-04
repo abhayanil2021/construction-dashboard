@@ -27,7 +27,7 @@ export default function ProjectDetails() {
                 setError("");
 
                 const response = await fetch(
-                    `${API}/projects/${encodeURIComponent(projectId)}`
+                    `${API_BASE}/projects/${encodeURIComponent(projectId)}`
                 );
 
                 if (!response.ok) {
