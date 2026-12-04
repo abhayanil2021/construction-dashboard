@@ -242,7 +242,7 @@ CREATE TABLE IF NOT EXISTS generated_work_area_progress (
 
     conn.commit()
     conn.close()
-    
+
 
 def ensure_generated_work_order_columns():
 
@@ -292,7 +292,7 @@ def ensure_generated_work_order_item_identity_column():
         cursor.execute("PRAGMA table_info(generated_work_order_items)")
         columns = {row[1] for row in cursor.fetchall()}
 
-                                                                         
+
         if columns and "boq_row_id" not in columns:
             cursor.execute(
                 "ALTER TABLE generated_work_order_items ADD COLUMN boq_row_id TEXT"
@@ -495,6 +495,698 @@ def reset_company_data():
             "Material quantities have been restored."
         )
     }
+def _boq_clean_text(value):
+    if value is None:
+        return ""
+    if isinstance(value, float) and pd.isna(value):
+        return ""
+    text = str(value).replace("\xa0", " ").strip()
+    return re.sub(r"\s+", " ", text)
+
+
+def _boq_normalize_header(value):
+    text = _boq_clean_text(value).lower()
+    text = text.replace(".", "").replace(":", "")
+    return re.sub(r"[\s_\-]+", " ", text)
+
+
+def _boq_format_identifier(value):
+    text = _boq_clean_text(value)
+
+    if not text:
+        return ""
+
+    if re.fullmatch(r"-?\d+\.0+", text):
+        return text.split(".")[0]
+
+    return text
+
+
+def _boq_find_header(df):
+    aliases = {
+        "sl_no": [
+            r"^sl\s*no$",
+            r"^sl$",
+            r"^sn$",
+            r"^item\s*no$",
+            r"^item$",
+            r"^serial\s*no$",
+        ],
+        "description": [
+            r"description",
+            r"^description of work$",
+            r"^descriptions?$",
+        ],
+        "unit": [
+            r"^unit$",
+            r"^units?$",
+        ],
+        "qty": [
+            r"^qty$",
+            r"^quantity$",
+            r"^qnty$",
+        ],
+        "rate": [
+            r"^rate$",
+            r"^unit rate$",
+        ],
+        "amount": [
+            r"^amount$",
+            r"^total amount$",
+        ],
+    }
+
+    best = None
+
+    for row_index, row in df.iterrows():
+
+        values = [
+            _boq_normalize_header(value)
+            for value in row.tolist()
+        ]
+
+        score = 0
+        positions = {}
+
+        for field, patterns in aliases.items():
+
+            for column_index, value in enumerate(values):
+
+                if any(
+                    re.search(pattern, value)
+                    for pattern in patterns
+                ):
+                    score += 1
+                    positions[field] = column_index
+                    break
+
+        if "description" not in positions:
+            continue
+
+        if score < 3:
+            continue
+
+        adjusted_score = score
+
+        if (
+            "sl_no" in positions
+            and positions["sl_no"] < positions["description"]
+        ):
+            adjusted_score += 1
+
+        if (
+            "unit" in positions
+            and positions["unit"] > positions["description"]
+        ):
+            adjusted_score += 1
+
+        candidate = (
+            adjusted_score,
+            row_index,
+            positions,
+        )
+
+        if best is None or candidate[0] > best[0]:
+            best = candidate
+
+    return best
+
+
+def _boq_is_numeric_identifier(value):
+    return bool(
+        re.fullmatch(
+            r"\d+(?:\.\d+)*",
+            _boq_clean_text(value),
+        )
+    )
+
+
+def _boq_is_lower_letter_identifier(value):
+    return bool(
+        re.fullmatch(
+            r"[a-z]",
+            _boq_clean_text(value),
+        )
+    )
+
+
+def _boq_is_upper_letter_identifier(value):
+    return bool(
+        re.fullmatch(
+            r"[A-Z]",
+            _boq_clean_text(value),
+        )
+    )
+
+
+def _boq_is_location_label(value):
+    text = _boq_clean_text(value).lower()
+
+    keywords = [
+        "ground floor",
+        "first floor",
+        "second floor",
+        "third floor",
+        "fourth floor",
+        "basement",
+        "terrace",
+        "roof",
+        "floor",
+        "steps",
+        "staircase",
+        "lobby",
+        "hall inside",
+        "inside",
+        "ground",
+        "first",
+        "second",
+        "third",
+    ]
+
+    return (
+        len(text) <= 60
+        and any(
+            keyword in text
+            for keyword in keywords
+        )
+    )
+
+
+def _boq_has_billable_data(
+    unit,
+    quantity,
+    rate,
+    amount,
+):
+    def meaningful(value):
+        text = _boq_clean_text(value)
+
+        if not text:
+            return False
+
+        if text in {
+            ".",
+            "-",
+            "—",
+            "_",
+            "N/A",
+            "NA",
+        }:
+            return False
+
+        return True
+
+    if any(
+        meaningful(value)
+        for value in (
+            unit,
+            quantity,
+            rate,
+        )
+    ):
+        return True
+
+    amount_text = _boq_clean_text(amount)
+
+    return (
+        meaningful(amount_text)
+        and amount_text not in {
+            "0",
+            "0.0",
+            "0.00",
+            "0.000",
+        }
+    )
+
+
+def _boq_is_final_row(all_text):
+    upper = all_text.upper().strip()
+
+    return (
+        bool(
+            re.search(
+                r"\bTOTAL\s+AMOUNT\b",
+                upper,
+            )
+        )
+        or upper.startswith("( RUPEES")
+        or upper.startswith("RUPEES ")
+        or upper.startswith("NOTE")
+        or upper.startswith("GST EXTRA")
+    )
+
+
+def _boq_parse_dataframe(df):
+    """
+    Converts different BOQ layouts into one canonical structure.
+
+    Supported source patterns include:
+    - Sl No / Description of Work / Unit / Qty / Rate / Amount
+    - SL.NO / DESCRIPTION / UNIT / QUANTITY / RATE / AMOUNT
+    - SN / Description / Unit / Qty / Rate / Amount
+    - Item No / Description / ...
+
+    The parser never converts BOQ identifiers into numbers.
+    It preserves source identifiers such as:
+        1
+        1.1
+        2.3
+        A
+        B
+    """
+
+    df = df.copy()
+
+    df = df.replace(
+        [np.inf, -np.inf],
+        "",
+    )
+
+    header = _boq_find_header(df)
+
+    if header is None:
+        return {
+            "columns": [],
+            "rows": [],
+            "warnings": [
+                "Could not identify the BOQ header row."
+            ],
+        }
+
+    _, header_row, positions = header
+
+    rows = []
+    warnings = []
+
+    current_parent = None
+
+    for source_row_index in range(
+        header_row + 1,
+        len(df),
+    ):
+
+        source_values = df.iloc[
+            source_row_index
+        ].tolist()
+
+        if not any(
+            _boq_clean_text(value)
+            for value in source_values
+        ):
+            continue
+
+        def get_value(field):
+            column_index = positions.get(field)
+
+            if (
+                column_index is None
+                or column_index >= len(source_values)
+            ):
+                return ""
+
+            return source_values[column_index]
+
+        source_sl_no = _boq_format_identifier(
+            get_value("sl_no")
+        )
+
+        description = _boq_clean_text(
+            get_value("description")
+        )
+
+        unit = _boq_clean_text(
+            get_value("unit")
+        )
+
+        quantity = _boq_clean_text(
+            get_value("qty")
+        )
+
+        rate = _boq_clean_text(
+            get_value("rate")
+        )
+
+        amount = _boq_clean_text(
+            get_value("amount")
+        )
+
+        all_text = " ".join(
+            _boq_clean_text(value)
+            for value in source_values
+            if _boq_clean_text(value)
+        )
+
+        if _boq_is_final_row(all_text):
+            break
+
+        upper_all = all_text.upper()
+
+
+
+
+
+
+        if re.search(
+            r"\bTOTAL\s+FOR\b",
+            upper_all,
+        ):
+            current_parent = None
+            continue
+
+        if re.search(
+            r"\bTOTAL\s+QUANTITY\b",
+            upper_all,
+        ):
+            continue
+
+
+
+
+        if (
+            _boq_is_upper_letter_identifier(
+                source_sl_no
+            )
+            and description
+            and not _boq_has_billable_data(
+                unit,
+                quantity,
+                rate,
+                amount,
+            )
+        ):
+            current_parent = None
+            continue
+
+
+
+
+        if (
+            _boq_is_numeric_identifier(
+                source_sl_no
+            )
+            and description
+        ):
+
+            has_data = _boq_has_billable_data(
+                unit,
+                quantity,
+                rate,
+                amount,
+            )
+
+
+
+
+
+
+
+
+
+            if (
+                current_parent
+                and source_sl_no
+                == current_parent["id"]
+                and _boq_is_location_label(
+                    description
+                )
+                and has_data
+            ):
+                rows.append({
+                    "Sl.No.": source_sl_no,
+                    "Descriptions": (
+                        f'{current_parent["description"]}'
+                        f" — {description}"
+                    ),
+                    "Unit": unit,
+                    "Qty": quantity,
+                    "Rate": rate,
+                    "Amount": amount,
+                })
+
+                continue
+
+            if has_data:
+                rows.append({
+                    "Sl.No.": source_sl_no,
+                    "Descriptions": description,
+                    "Unit": unit,
+                    "Qty": quantity,
+                    "Rate": rate,
+                    "Amount": amount,
+                })
+
+
+
+            current_parent = {
+                "id": source_sl_no,
+                "description": description,
+            }
+
+            continue
+
+
+
+
+        if (
+            source_sl_no
+            and _boq_is_lower_letter_identifier(
+                source_sl_no
+            )
+            and current_parent
+        ):
+
+            if _boq_has_billable_data(
+                unit,
+                quantity,
+                rate,
+                amount,
+            ):
+                detail_description = description
+
+                if detail_description:
+                    combined_description = (
+                        f'{current_parent["description"]}'
+                        f" — {detail_description}"
+                    )
+                else:
+                    combined_description = (
+                        current_parent["description"]
+                    )
+
+                rows.append({
+                    "Sl.No.": current_parent["id"],
+                    "Descriptions": combined_description,
+                    "Unit": unit,
+                    "Qty": quantity,
+                    "Rate": rate,
+                    "Amount": amount,
+                })
+
+            continue
+
+
+
+
+        if (
+            source_sl_no
+            and _boq_is_upper_letter_identifier(
+                source_sl_no
+            )
+            and _boq_has_billable_data(
+                unit,
+                quantity,
+                rate,
+                amount,
+            )
+        ):
+            rows.append({
+                "Sl.No.": source_sl_no,
+                "Descriptions": description,
+                "Unit": unit,
+                "Qty": quantity,
+                "Rate": rate,
+                "Amount": amount,
+            })
+
+            current_parent = {
+                "id": source_sl_no,
+                "description": description,
+            }
+
+            continue
+
+
+
+
+        if (
+            not source_sl_no
+            and current_parent
+            and _boq_has_billable_data(
+                unit,
+                quantity,
+                rate,
+                amount,
+            )
+        ):
+
+            if description:
+                combined_description = (
+                    f'{current_parent["description"]}'
+                    f" — {description}"
+                )
+            else:
+                combined_description = (
+                    current_parent["description"]
+                )
+
+            rows.append({
+                "Sl.No.": current_parent["id"],
+                "Descriptions": combined_description,
+                "Unit": unit,
+                "Qty": quantity,
+                "Rate": rate,
+                "Amount": amount,
+            })
+
+    if not rows:
+        warnings.append(
+            "No billable BOQ rows were detected."
+        )
+
+    return {
+        "columns": [
+            "Sl.No.",
+            "Descriptions",
+            "Unit",
+            "Qty",
+            "Rate",
+            "Amount",
+        ],
+        "rows": rows,
+        "warnings": warnings,
+    }
+
+
+def _boq_project_folder(project_id: str):
+    return os.path.join("uploads", "boq", str(project_id))
+
+
+def _boq_safe_filename(filename: str):
+    name = os.path.basename(str(filename or "")).strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="BOQ filename is required")
+
+    if not name.lower().endswith((".xlsx", ".xls", ".xlsm")):
+        raise HTTPException(
+            status_code=400,
+            detail="Only Excel BOQ files (.xlsx, .xls, .xlsm) are supported"
+        )
+
+    return name
+
+
+def _boq_list_files(project_id: str):
+    project_folder = _boq_project_folder(project_id)
+
+    if not os.path.isdir(project_folder):
+        return []
+
+    files = []
+    for name in os.listdir(project_folder):
+        path = os.path.join(project_folder, name)
+        if (
+            os.path.isfile(path)
+            and name.lower().endswith((".xlsx", ".xls", ".xlsm"))
+        ):
+            files.append(name)
+
+    return sorted(files, key=lambda name: name.lower())
+
+
+def _boq_make_xls_readable(file_path: str) -> str:
+    """
+    Make legacy .xls BOQs readable without requiring xlrd.
+
+    Pandas/openpyxl can read .xlsx directly, but legacy .xls files need
+    xlrd. If xlrd is unavailable, fall back to LibreOffice/soffice when
+    available and convert the workbook to .xlsx.
+    """
+    if not file_path.lower().endswith(".xls") or file_path.lower().endswith(".xlsx"):
+        return file_path
+
+
+
+    try:
+        with pd.ExcelFile(file_path) as _:
+            return file_path
+    except Exception:
+        pass
+
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        raise RuntimeError(
+            "This is a legacy .xls workbook and neither xlrd nor LibreOffice "
+            "is available to read it."
+        )
+
+    source_dir = os.path.dirname(os.path.abspath(file_path))
+    source_name = os.path.basename(file_path)
+    stem = os.path.splitext(source_name)[0]
+    converted_name = f"{stem}.xlsx"
+    converted_path = os.path.join(source_dir, converted_name)
+
+
+    if os.path.exists(converted_path):
+        os.remove(converted_path)
+
+    result = subprocess.run(
+        [
+            soffice,
+            "--headless",
+            "--convert-to",
+            "xlsx",
+            "--outdir",
+            source_dir,
+            file_path,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    if result.returncode != 0 or not os.path.exists(converted_path):
+        raise RuntimeError(
+            "Could not convert the .xls workbook to .xlsx. "
+            f"LibreOffice output: {result.stdout or result.stderr}"
+        )
+
+    os.remove(file_path)
+    return converted_path
+
+
+def _boq_choose_primary_sheet(file_path: str, sheet_names: list[str]):
+    """Choose the sheet containing the BOQ even if it is not named BOQ."""
+    if not sheet_names:
+        return None
+
+    exact = {name.strip().lower(): name for name in sheet_names}
+    if "boq" in exact:
+        return exact["boq"]
+
+    for name in sheet_names:
+        if "boq" in name.lower():
+            return name
+
+    for name in sheet_names:
+        try:
+            preview = pd.read_excel(file_path, sheet_name=name, header=None, nrows=40)
+            if _boq_find_header(preview) is not None:
+                return name
+        except Exception:
+            continue
+
+    return sheet_names[0]
+
 @app.post("/upload-boq/{project_id}")
 async def upload_boq(project_id: str, file: UploadFile = File(...)):
 
@@ -504,7 +1196,7 @@ async def upload_boq(project_id: str, file: UploadFile = File(...)):
     safe_filename = _boq_safe_filename(file.filename)
     file_path = os.path.join(project_folder, safe_filename)
 
-                                                          
+
     for existing_name in _boq_list_files(project_id):
         try:
             os.remove(os.path.join(project_folder, existing_name))
@@ -517,9 +1209,9 @@ async def upload_boq(project_id: str, file: UploadFile = File(...)):
     original_filename = safe_filename
 
     try:
-                                                                     
-                                                                        
-                                                        
+
+
+
         file_path = _boq_make_xls_readable(file_path)
         stored_filename = os.path.basename(file_path)
 
@@ -556,9 +1248,9 @@ def download_work_records(
     from_date: str,
     to_date: str
 ):
-                                                               
-                         
-                                                               
+
+
+
     try:
         start_date = datetime.strptime(
             from_date, "%Y-%m-%d"
@@ -585,9 +1277,9 @@ def download_work_records(
     cursor = conn.cursor()
 
     try:
-                                                               
-                             
-                                                               
+
+
+
         cursor.execute("""
             SELECT
                 project_id,
@@ -605,16 +1297,16 @@ def download_work_records(
                 detail="Project not found"
             )
 
-                                                               
-                                                                
-         
-                    
-                                                     
-                                       
-         
-                                                         
-                                                 
-                                                               
+
+
+
+
+
+
+
+
+
+
         cursor.execute("""
             SELECT
                 gwo.id AS work_order_id,
@@ -677,9 +1369,9 @@ def download_work_records(
                 )
             )
 
-                                                               
-                           
-                                                               
+
+
+
         excel_folder = os.path.join(
             BASE_DIR,
             "generated_excels"
@@ -716,9 +1408,9 @@ def download_work_records(
         sheet = workbook.active
         sheet.title = "Work Records"
 
-                                                               
-                       
-                                                               
+
+
+
         headers = [
             "BOQ NO.",
             "DATE RANGE",
@@ -744,9 +1436,9 @@ def download_work_records(
                 wrap_text=True
             )
 
-                                                               
-                       
-                                                               
+
+
+
         column_widths = {
             "A": 12,
             "B": 24,
@@ -765,9 +1457,9 @@ def download_work_records(
         for column, width in column_widths.items():
             sheet.column_dimensions[column].width = width
 
-                                                               
-                                 
-                                                               
+
+
+
         def format_quantity(value, unit=""):
             if value is None or value == "":
                 return ""
@@ -783,9 +1475,9 @@ def download_work_records(
 
             return f"{number_text} {unit}".strip()
 
-                                                               
-                        
-                                                               
+
+
+
         site = (
             project["location"]
             or project["project_name"]
@@ -797,7 +1489,7 @@ def download_work_records(
                 record["sl_no"] or "BOQ"
             ).strip()
 
-                                           
+
             def format_date(value):
                 if not value:
                     return ""
@@ -840,14 +1532,14 @@ def download_work_records(
                 record["unit"]
             )
 
-                                                        
-                                              
+
+
             boq_remark = (
                 record["boq_remark"] or ""
             ).strip()
 
-                                                             
-                                                                  
+
+
             sheet.append([
                 boq_no,
                 date_range,
@@ -863,9 +1555,9 @@ def download_work_records(
                 boq_remark
             ])
 
-                                                               
-                          
-                                                               
+
+
+
         sheet.freeze_panes = "A2"
         sheet.auto_filter.ref = sheet.dimensions
         sheet.row_dimensions[1].height = 32
@@ -1277,7 +1969,7 @@ def get_boq_sheets(project_id: str):
             return {"error": "No project folder"}
         return {"error": "No BOQ"}
 
-                                 
+
     filename = files[0]
     file_path = os.path.join(project_folder, filename)
 
@@ -1322,7 +2014,7 @@ def get_boq_sheet(
                 detail="BOQ not found"
             )
     else:
-                                                                        
+
         safe_filename = files[0]
 
     file_path = os.path.join(project_folder, safe_filename)
@@ -1360,17 +2052,17 @@ def get_boq_sheet(
                 **row,
                 "boq_id": safe_filename,
                 "boq_filename": safe_filename,
-                                                                       
-                                                                                
+
+
                 "_boq_row_id": f"{safe_filename}::{sheet_name}::{index}",
             }
             for index, row in enumerate(result.get("rows", []))
         ]
         return result
 
-                                                           
-             
-                                                           
+
+
+
 
     if sheet_name.lower() == "summary":
 
@@ -1413,9 +2105,9 @@ def get_boq_sheet(
             )
         })
 
-                                                           
-                       
-                                                           
+
+
+
     elif sheet_name.lower() == "measurement sheet":
         header_row = None
         for i, row in df.iterrows():
@@ -1481,9 +2173,9 @@ def get_boq_sheet(
             )
         })
 
-                                                           
-         
-                                                           
+
+
+
 
     parsed = _boq_parse_dataframe(df)
     return attach_metadata(parsed)
@@ -1684,13 +2376,13 @@ def get_project(project_id: str):
 async def upload_pdf(file: UploadFile = File(...)):
     print("UPLOAD HIT")
 
-                       
+
     file_path = os.path.join(UPLOAD_FOLDER, file.filename)
 
     with open(file_path, "wb") as buffer:
         buffer.write(await file.read())
 
-                           
+
     extracted_text = ""
 
     with pdfplumber.open(file_path) as pdf:
@@ -1726,20 +2418,20 @@ async def upload_pdf(file: UploadFile = File(...)):
         monthly_total_labours
     )
 
-          
+
     lines = [
     line.strip()
     for line in extracted_text.split("\n")
     if line.strip()
     ]
     site = "Unknown Site"
-                                  
+
     for i, line in enumerate(lines):
         if "DAILY PROGRESS REPORT" in line.upper():
             if i + 1 < len(lines):
                 site = lines[i + 1]
             break
-                             
+
     if site == "Unknown Site" and report_type == "monthly":
         for i, line in enumerate(lines):
             if "DAILY REPORT" in line.upper():
@@ -1751,7 +2443,7 @@ async def upload_pdf(file: UploadFile = File(...)):
         print(repr(x))
     print("SITE FOUND:", site)
 
-                
+
     contractors = re.findall(
     r"([A-Za-z0-9& ]+?)\(Count wise\)",
     extracted_text
@@ -1767,7 +2459,7 @@ async def upload_pdf(file: UploadFile = File(...)):
     contractor_daily_unskilled = {}
     contractor_labour = {}
 
-                    
+
     for idx, contractor in enumerate(contractors):
         vendor_match = re.search(
             rf"Vendor:\s*{re.escape(contractor)}.*?Labour \(By count\)",
@@ -1793,7 +2485,7 @@ async def upload_pdf(file: UploadFile = File(...)):
         skilled = 0
         unskilled = 0
         daily_attendance = {}
-                             
+
         skilled_section = re.search(
         r"Skilled Labour(.*?)Unskilled Labour",
         section,
@@ -1819,13 +2511,13 @@ async def upload_pdf(file: UploadFile = File(...)):
                     r"[A-Za-z ]+\s+(\d+)",
                     unskilled_section.group(1)
                 )
-            ) 
-                              
+            )
+
         if report_type == "monthly":
             skilled = 0
             unskilled = 0
 
-                      
+
             mason_match = re.search(
                 r"(?m)^Mason\s+(\d+)\s*P",
                 section,
@@ -1841,7 +2533,7 @@ async def upload_pdf(file: UploadFile = File(...)):
             if helper_match:
                 unskilled += int(helper_match.group(1))
 
-                      
+
             skilled_match = re.search(
                 r"(?m)^Skilled\s+(\d+)\s*P",
                 section,
@@ -1860,7 +2552,7 @@ async def upload_pdf(file: UploadFile = File(...)):
             print("SKILLED MATCH:", skilled_match.group(1) if skilled_match else None)
             print("UNSKILLED MATCH:", unskilled_match.group(1) if unskilled_match else None)
 
-                      
+
             daily_wages_match = re.search(
                 r"Daily wages\s+(\d+)\s*P",
                 section,
@@ -1877,7 +2569,7 @@ async def upload_pdf(file: UploadFile = File(...)):
         print("SECTION TEXT:")
         print(section[:1000])
         print("CONTRACTOR:", contractor)
-     
+
         print("SKILLED:", skilled)
         print("UNSKILLED:", unskilled)
         print("=" * 50)
@@ -2016,52 +2708,52 @@ async def upload_pdf(file: UploadFile = File(...)):
             contractor_labour[contractor] = {
                 "skilled": skilled,
                 "unskilled": unskilled
-            }          
+            }
         print(
         contractor,
         skilled,
         unskilled
         )
-        
-        
-                           
 
-                                                                                                    
 
-                         
 
-                           
-                  
-                         
-                   
-       
 
-                                           
-                    
+
+
+
+
+
+
+
+
+
+
+
+
 
     records = []
 
-                           
 
-                         
 
-                                     
 
-                                            
 
-                            
-                          
-                 
-                      
-                   
 
-                            
-                     
-                 
-                      
-                   
 
-                                    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     current_date = ""
     work_updates = extracted_text.split("Work Updates")[-1]
 
@@ -2251,18 +2943,18 @@ async def upload_pdf(file: UploadFile = File(...)):
         "contractor_summary": contractor_summary,
         "records": records
     }
-                                                           
-                 
-                                                           
+
+
+
 print("HELLO WORK ORDERS")
 @app.post("/upload-work-order/{project_id}")
 async def upload_work_order(
     project_id: str,
     file: UploadFile = File(...)
 ):
-                                                           
-                            
-                                                           
+
+
+
 
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
@@ -2270,9 +2962,9 @@ async def upload_work_order(
 
     try:
 
-                                                               
-                                  
-                                                               
+
+
+
 
         cursor.execute(
             """
@@ -2291,9 +2983,9 @@ async def upload_work_order(
                 detail=f"Project {project_id} does not exist"
             )
 
-                    
-                                                   
-                           
+
+
+
 
         db_project_id = project["project_id"]
         db_project_name = project["project_name"]
@@ -2304,9 +2996,9 @@ async def upload_work_order(
         print("PROJECT NAME:", db_project_name)
         print("=" * 60)
 
-                                                               
-                     
-                                                               
+
+
+
 
         file_name = os.path.basename(file.filename)
 
@@ -2325,9 +3017,9 @@ async def upload_work_order(
         with open(path, "wb") as buffer:
             buffer.write(file_bytes)
 
-                                                               
-                             
-                                                               
+
+
+
 
         extracted_text = ""
 
@@ -2350,7 +3042,7 @@ async def upload_work_order(
                 detail=f"Could not read PDF: {str(e)}"
             )
 
-                         
+
         with open(
             "work_order_debug.txt",
             "w",
@@ -2363,9 +3055,9 @@ async def upload_work_order(
         print("=" * 60)
         print(extracted_text)
 
-                                                               
-                                      
-                                                               
+
+
+
 
         work_order_number = ""
 
@@ -2387,9 +3079,9 @@ async def upload_work_order(
                 detail="Could not find Work Order number in PDF"
             )
 
-                                                               
-                                                               
-                                                               
+
+
+
 
         pdf_project_name = ""
 
@@ -2401,21 +3093,21 @@ async def upload_work_order(
         if project_match:
             pdf_project_name = project_match.group(1).strip()
 
-                    
-                                                                 
-         
-                                   
-         
-                       
-                         
+
+
+
+
+
+
+
 
         if pdf_project_name:
             print("PROJECT IN PDF:", pdf_project_name)
             print("PROJECT IN DATABASE:", db_project_name)
 
-                                                               
-                           
-                                                               
+
+
+
 
         status = ""
 
@@ -2427,9 +3119,9 @@ async def upload_work_order(
         if status_match:
             status = status_match.group(1).strip()
 
-                                                               
-                         
-                                                               
+
+
+
 
         work_order_date = ""
 
@@ -2441,9 +3133,9 @@ async def upload_work_order(
         if date_match:
             work_order_date = date_match.group(1).strip()
 
-                                                               
-                               
-                                                               
+
+
+
 
         contractor = ""
 
@@ -2456,9 +3148,9 @@ async def upload_work_order(
         if contractor_match:
             contractor = contractor_match.group(1).strip()
 
-                                                               
-                           
-                                                               
+
+
+
 
         phone = ""
 
@@ -2470,9 +3162,9 @@ async def upload_work_order(
         if phone_match:
             phone = phone_match.group(1)
 
-                                                               
-                                  
-                                                               
+
+
+
 
         total_amount = 0
 
@@ -2487,9 +3179,9 @@ async def upload_work_order(
                 amount_match.group(1).replace(",", "")
             )
 
-                                                               
-                                      
-                                                               
+
+
+
 
         items = []
 
@@ -2558,9 +3250,9 @@ async def upload_work_order(
 
             i += 1
 
-                                                               
-                               
-                                                               
+
+
+
 
         print("=" * 60)
         print("FINAL WORK ORDER DATA")
@@ -2580,25 +3272,25 @@ async def upload_work_order(
 
         print("=" * 60)
 
-                                                               
-                             
-                                                               
-         
-                    
-                                                  
-         
-                    
-         
-                                  
-         
-             
-         
-                                  
-         
-                                          
-         
-                                                       
-                           
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
         cursor.execute(
             """
@@ -2617,7 +3309,7 @@ async def upload_work_order(
 
         if existing:
 
-                                                            
+
             if os.path.exists(path):
                 os.remove(path)
 
@@ -2629,9 +3321,9 @@ async def upload_work_order(
                 )
             )
 
-                                                               
-                               
-                                                               
+
+
+
 
         cursor.execute(
             """
@@ -2666,9 +3358,9 @@ async def upload_work_order(
 
         work_order_id = cursor.lastrowid
 
-                                                               
-                                     
-                                                               
+
+
+
 
         for item in items:
 
@@ -2698,9 +3390,9 @@ async def upload_work_order(
                 )
             )
 
-                                                               
-                    
-                                                               
+
+
+
 
         conn.commit()
 
@@ -2728,7 +3420,7 @@ async def upload_work_order(
 
         conn.rollback()
 
-                                                 
+
         if os.path.exists(path):
             os.remove(path)
 
@@ -2792,9 +3484,9 @@ def get_work_order(work_order_id: int):
             detail="Work Order not found"
         )
 
-                                     
-           
-                                     
+
+
+
 
     cursor.execute(
         """
@@ -3084,9 +3776,9 @@ def create_generated_work_order(data: GenerateWorkOrderRequest):
             if row[0] is not None
         }
 
-                                                                          
-                                                                          
-                                                                      
+
+
+
         legacy_sl_nos = sorted(set(requested_sl_nos))
         legacy_placeholders = ",".join(["?"] * len(legacy_sl_nos))
         cursor.execute(
@@ -3185,9 +3877,9 @@ def create_generated_work_order(data: GenerateWorkOrderRequest):
 
         work_order_id = cursor.lastrowid
 
-                                                   
-                                   
-                                                   
+
+
+
 
         for item in data.items:
 
@@ -3197,7 +3889,7 @@ def create_generated_work_order(data: GenerateWorkOrderRequest):
                     detail=f"Rates cannot be negative for BOQ item {item.sl_no}."
                 )
 
-                                                                                 
+
             item_amount = item.quantity * item.approved_rate
 
             cursor.execute("""
@@ -3227,10 +3919,10 @@ def create_generated_work_order(data: GenerateWorkOrderRequest):
                 item_amount
             ))
 
-                                                   
-                                    
-                              
-                                                   
+
+
+
+
 
         for material in material_allocations:
 
@@ -3256,9 +3948,9 @@ def create_generated_work_order(data: GenerateWorkOrderRequest):
                 material["material_id"]
             ))
 
-                                                   
-                                    
-                                                   
+
+
+
 
         conn.commit()
 
@@ -3432,9 +4124,9 @@ def get_generated_work_order(work_order_id: int):
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
 
-                                   
-                
-                                   
+
+
+
 
     cursor.execute("""
         SELECT *
@@ -3451,9 +4143,9 @@ def get_generated_work_order(work_order_id: int):
             detail="Generated Work Order not found"
         )
 
-                                   
-               
-                                   
+
+
+
 
     cursor.execute("""
         SELECT
@@ -3474,9 +4166,9 @@ def get_generated_work_order(work_order_id: int):
 
     items = cursor.fetchall()
 
-                                   
-                         
-                                   
+
+
+
 
     cursor.execute("""
         SELECT
@@ -3502,9 +4194,9 @@ def get_generated_work_order(work_order_id: int):
         "items": [dict(item) for item in items],
         "materials": [dict(material) for material in materials]
     }
-                                                              
-                     
-                                                              
+
+
+
 
 @app.get("/work-orders/{work_order_id}/area-progress")
 def get_area_progress(work_order_id: int):
@@ -3514,7 +4206,7 @@ def get_area_progress(work_order_id: int):
     cursor = conn.cursor()
 
     try:
-                                 
+
         cursor.execute("""
             SELECT id
             FROM generated_work_orders
@@ -3529,7 +4221,7 @@ def get_area_progress(work_order_id: int):
                 detail="Generated Work Order not found"
             )
 
-                                       
+
         cursor.execute("""
             SELECT
                 p.id,
@@ -3565,9 +4257,9 @@ def get_area_progress(work_order_id: int):
 
     finally:
         conn.close()
-                                                              
-                                 
-                                                              
+
+
+
 
 @app.post("/work-orders/{work_order_id}/area-progress")
 def add_area_progress(
@@ -3580,9 +4272,9 @@ def add_area_progress(
     cursor = conn.cursor()
 
     try:
-                                                              
-                          
-                                                              
+
+
+
 
         cursor.execute("""
             SELECT id
@@ -3598,9 +4290,9 @@ def add_area_progress(
                 detail="Generated Work Order not found"
             )
 
-                                                              
-                    
-                                                              
+
+
+
 
         item_id = data.get("generated_work_order_item_id")
         entry_date = data.get("entry_date")
@@ -3633,9 +4325,9 @@ def add_area_progress(
                 detail="Area Covered must be greater than 0"
             )
 
-                                                              
-                                   
-                                                              
+
+
+
 
         cursor.execute("""
             SELECT
@@ -3656,9 +4348,9 @@ def add_area_progress(
 
         total_area = float(item["quantity"] or 0)
 
-                                                              
-                                   
-                                                              
+
+
+
 
         cursor.execute("""
             SELECT COALESCE(SUM(area_covered), 0)
@@ -3671,9 +4363,9 @@ def add_area_progress(
 
         remaining_area = total_area - already_covered
 
-                                                              
-                                         
-                                                              
+
+
+
 
         if area_covered > remaining_area:
             raise HTTPException(
@@ -3684,9 +4376,9 @@ def add_area_progress(
                 )
             )
 
-                                                              
-                            
-                                                              
+
+
+
 
         cursor.execute("""
             INSERT INTO generated_work_area_progress (
@@ -3731,9 +4423,9 @@ def add_area_progress(
 
     finally:
         conn.close()
-                                                              
-                              
-                                                              
+
+
+
 
 @app.delete("/work-orders/area-progress/{entry_id}")
 def delete_area_progress(entry_id: int):
@@ -3863,9 +4555,9 @@ def approve_generated_work_order(
     cursor = conn.cursor()
 
     try:
-                                                               
-                        
-                                                               
+
+
+
 
         cursor.execute("""
             SELECT
@@ -3900,9 +4592,9 @@ def approve_generated_work_order(
             work_order["contractor_name"] or ""
         ).strip()
 
-                                                               
-                            
-                                                               
+
+
+
 
         cursor.execute("""
             SELECT
@@ -3923,9 +4615,9 @@ def approve_generated_work_order(
         else:
             site = project_id
 
-                                                               
-                       
-                                                               
+
+
+
 
         cursor.execute("""
             SELECT
@@ -3947,10 +4639,10 @@ def approve_generated_work_order(
                 detail="No BOQ items found for this Work Order"
             )
 
-    
-                                                                       
-                            
-                                                               
+
+
+
+
 
         approved_at = datetime.now().strftime(
             "%Y-%m-%d %H:%M:%S"
@@ -4287,7 +4979,7 @@ def create_ra_bill(data: RABillRequest):
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
 
-                             
+
     cursor.execute(
         "SELECT id FROM work_orders WHERE id=?",
         (data.work_order_id,)
@@ -4300,7 +4992,7 @@ def create_ra_bill(data: RABillRequest):
             detail="Work Order not found"
         )
 
-                           
+
     cursor.execute(
         "SELECT id FROM ra_bills WHERE bill_number=?",
         (data.bill_number,)
@@ -4313,7 +5005,7 @@ def create_ra_bill(data: RABillRequest):
             detail="Bill Number already exists"
         )
 
-                    
+
     cursor.execute("""
         INSERT INTO ra_bills(
             work_order_id,
@@ -4335,7 +5027,7 @@ def create_ra_bill(data: RABillRequest):
 
     ra_bill_id = cursor.lastrowid
 
-                              
+
     cursor.execute("""
         SELECT
             id,
@@ -4347,14 +5039,14 @@ def create_ra_bill(data: RABillRequest):
 
     work_order_items = cursor.fetchall()
 
-                          
+
     for item in work_order_items:
 
         work_order_item_id = item[0]
         work_order_qty = item[1]
         rate = item[2]
 
-                                                 
+
         cursor.execute("""
             SELECT cumulative_qty
             FROM ra_bill_items
@@ -4421,13 +5113,13 @@ def delete_ra_bill(ra_bill_id: int):
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
 
-                                
+
     cursor.execute("""
         DELETE FROM ra_bill_items
         WHERE ra_bill_id=?
     """, (ra_bill_id,))
 
-                 
+
     cursor.execute("""
         DELETE FROM ra_bills
         WHERE id=?
@@ -4473,9 +5165,9 @@ def get_ra_bill(ra_bill_id: int):
 
     cursor = conn.cursor()
 
-                                  
-                    
-                                  
+
+
+
 
     cursor.execute("""
         SELECT *
@@ -4618,10 +5310,10 @@ def login(data: LoginRequest):
             "role": role
     }
 
-                                                              
-                                
-                                                                
-                                                              
+
+
+
+
 
 @app.get("/materials")
 def get_materials():
@@ -4746,11 +5438,11 @@ def delete_boq(project_id: str):
                 os.remove(file_path)
                 deleted_files.append(filename)
 
-                                                           
+
         try:
             os.rmdir(project_folder)
         except OSError:
-                                                         
+
             pass
 
         return {
@@ -4805,24 +5497,24 @@ def debug_registered_routes():
     return sorted(routes, key=lambda item: (item["path"], item["methods"]))
 
 
-                                                              
-                                                  
- 
-                                                          
- 
-               
-                                          
-                                                  
-                                                              
-                                                                 
-                                                                
- 
-            
-                                                           
-                                                         
-                                                         
-                                                             
-                                                              
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 @app.get("/owner/material-overview")
 def owner_material_overview():
@@ -4831,9 +5523,9 @@ def owner_material_overview():
     cursor = conn.cursor()
 
     try:
-                                                              
-                            
-                                                              
+
+
+
         cursor.execute("""
             SELECT
                 COUNT(*) AS project_count,
@@ -4851,27 +5543,27 @@ def owner_material_overview():
         """)
         project_summary = dict(cursor.fetchone())
 
-                                                              
-                           
-                                                              
+
+
+
         cursor.execute("""
             SELECT COUNT(*) AS material_count
             FROM materials
         """)
         material_count = cursor.fetchone()["material_count"] or 0
 
-                                                              
-                             
-                                                              
+
+
+
         cursor.execute("""
             SELECT COUNT(*) AS work_order_count
             FROM generated_work_orders
         """)
         work_order_count = cursor.fetchone()["work_order_count"] or 0
 
-                                                              
-                                    
-                                                              
+
+
+
         cursor.execute("""
             SELECT COUNT(*) AS consumption_entry_count
             FROM generated_material_consumption
@@ -4880,9 +5572,9 @@ def owner_material_overview():
             cursor.fetchone()["consumption_entry_count"] or 0
         )
 
-                                                              
-                         
-                                                              
+
+
+
         cursor.execute("""
             SELECT
                 project_id,
@@ -4895,12 +5587,12 @@ def owner_material_overview():
         """)
         projects = [dict(row) for row in cursor.fetchall()]
 
-                                                              
-                                               
-         
-                                                      
-                                                     
-                                                              
+
+
+
+
+
+
         cursor.execute("""
             SELECT
                 id,
@@ -4912,13 +5604,13 @@ def owner_material_overview():
         """)
         inventory = [dict(row) for row in cursor.fetchall()]
 
-                                                              
-                                                      
-         
-                                                             
-                                                              
-                                   
-                                                              
+
+
+
+
+
+
+
         cursor.execute("""
             SELECT
                 gwo.id AS work_order_id,
@@ -4997,9 +5689,9 @@ def owner_material_overview():
             dict(row) for row in cursor.fetchall()
         ]
 
-                                                              
-                                        
-                                                              
+
+
+
         cursor.execute("""
             SELECT
                 gmc.id,
@@ -5040,9 +5732,9 @@ def owner_material_overview():
             dict(row) for row in cursor.fetchall()
         ]
 
-                                                              
-                     
-                                                              
+
+
+
         return {
             "summary": {
                 "project_count": (
