@@ -25,8 +25,8 @@ export default function AssignBoqPage() {
 
             try {
                 const [boqResponse, usedResponse] = await Promise.all([
-                    fetch(`${API}/boq-sheet/${projectId}/BOQ`),
-                    fetch(`${API}/used-boq-items/${projectId}`)
+                    fetch(`${API_BASE}/boq-sheet/${projectId}/BOQ`),
+                    fetch(`${API_BASE}/used-boq-items/${projectId}`)
                 ]);
 
                 if (!boqResponse.ok) {

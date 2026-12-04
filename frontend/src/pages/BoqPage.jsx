@@ -30,7 +30,7 @@ export default function BoqPage({ selectionMode = false }) {
 
   const loadUsedBoqItems = async () => {
     try {
-      const response = await fetch(`${API}/used-boq-items/${projectId}`);
+      const response = await fetch(`${API_BASE}/used-boq-items/${projectId}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Could not load used BOQ items");
       setUsedBoqRowIds(data.used_boq_row_ids || []);
@@ -45,7 +45,7 @@ export default function BoqPage({ selectionMode = false }) {
 
   const getSheetData = async (sheet) => {
     if (!sheet) return;
-    const response = await fetch(`${API}/boq-sheet/${projectId}/${encodeURIComponent(sheet)}`);
+    const response = await fetch(`${API_BASE}/boq-sheet/${projectId}/${encodeURIComponent(sheet)}`);
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || "Could not load BOQ sheet");
     setSelectedSheet(sheet);
@@ -58,7 +58,7 @@ export default function BoqPage({ selectionMode = false }) {
     setLoading(true);
     setLoadError("");
     try {
-      const response = await fetch(`${API}/boq-sheets/${projectId}`, { cache: "no-store" });
+      const response = await fetch(`${API_BASE}/boq-sheets/${projectId}`, { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Could not check this project's BOQ");
       if (data.error || !data.sheets?.length) {
@@ -105,7 +105,7 @@ export default function BoqPage({ selectionMode = false }) {
       setLoading(true);
       const formData = new FormData();
       formData.append("file", file);
-      const response = await fetch(`${API}/upload-boq/${projectId}`, { method: "POST", body: formData });
+      const response = await fetch(`${API_BASE}/upload-boq/${projectId}`, { method: "POST", body: formData });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || data.error || "BOQ upload failed");
       setFile(null);
@@ -129,7 +129,7 @@ export default function BoqPage({ selectionMode = false }) {
     if (!window.confirm(`Delete the BOQ workbook currently stored for project ${projectId}?`)) return;
     try {
       setLoading(true);
-      const response = await fetch(`${API}/delete-boq/${projectId}`, { method: "DELETE" });
+      const response = await fetch(`${API_BASE}/delete-boq/${projectId}`, { method: "DELETE" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Could not delete BOQ");
       setBoqUploaded(false);

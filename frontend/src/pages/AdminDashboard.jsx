@@ -1,10 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-const API = (
-  import.meta.env.VITE_API_BASE_URL ||
-  "http://127.0.0.1:8000"
-).replace(/\/+$/, "");
+import API_BASE from "../config/api";
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -42,7 +38,7 @@ export default function AdminDashboard() {
       setResetting(true);
 
       const response = await fetch(
-        `${API}/admin/reset-company-data`,
+        `${API_BASE}/admin/reset-company-data`,
         {
           method: "POST",
           headers: {

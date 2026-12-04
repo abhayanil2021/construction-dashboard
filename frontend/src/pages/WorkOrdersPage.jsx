@@ -41,7 +41,7 @@ export default function WorkOrders() {
         }
 
         const response = await fetch(
-            `${API}/work-orders/${encodeURIComponent(projectId)}`,
+            `${API_BASE}/work-orders/${encodeURIComponent(projectId)}`,
             { signal }
         );
 
@@ -136,7 +136,7 @@ export default function WorkOrders() {
             formData.append("file", selectedFile);
 
             const response = await fetch(
-                `${API}/upload-work-order/${encodeURIComponent(projectId)}`,
+                `${API_BASE}/upload-work-order/${encodeURIComponent(projectId)}`,
                 {
                     method: "POST",
                     body: formData,
@@ -179,7 +179,7 @@ export default function WorkOrders() {
 
         try {
             const response = await fetch(
-                `${API}/work-orders/${encodeURIComponent(id)}`,
+                `${API_BASE}/work-orders/${encodeURIComponent(id)}`,
                 {
                     method: "DELETE",
                 }

@@ -49,7 +49,7 @@ export default function ViewWorkOrder() {
                 setError("");
 
                 const response = await fetch(
-                    `${API}/generated-work-order/${encodeURIComponent(workOrderId)}`,
+                    `${API_BASE}/generated-work-order/${encodeURIComponent(workOrderId)}`,
                     { signal: controller.signal }
                 );
 
