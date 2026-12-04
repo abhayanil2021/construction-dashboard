@@ -7,6 +7,7 @@ import {
   useNavigate,
   useParams,
 } from "react-router-dom";
+import API_BASE from "../config/api";
 
 export default function MaterialConsumption() {
   const navigate = useNavigate();
@@ -66,7 +67,7 @@ const [selectedHistoryIds, setSelectedHistoryIds] =
 
       const workOrderResponse =
         await fetch(
-          `http://127.0.0.1:8000/generated-work-order/${workOrderId}`
+          `${API_BASE}/generated-work-order/${workOrderId}`
         );
 
       if (!workOrderResponse.ok) {
@@ -84,7 +85,7 @@ const [selectedHistoryIds, setSelectedHistoryIds] =
 
       const materialsResponse =
         await fetch(
-          `http://127.0.0.1:8000/generated-work-order/${workOrderId}/materials`
+          `${API_BASE}/generated-work-order/${workOrderId}/materials`
         );
 
       if (!materialsResponse.ok) {
@@ -107,7 +108,7 @@ const [selectedHistoryIds, setSelectedHistoryIds] =
 
       const historyResponse =
         await fetch(
-          `http://127.0.0.1:8000/material-consumption/${workOrderId}`
+          `${API_BASE}/material-consumption/${workOrderId}`
         );
 
       if (historyResponse.ok) {
@@ -315,21 +316,24 @@ const formatConsumptionDateTime = (createdAt) => {
     }
 
 for (const material of materials) {
-  const allocatedMaterial =
-    allocatedMaterials.find(
-      (item) =>
-        getMaterialId(item) ===
-        Number(material.material_id)
-    );
+  const allocatedMaterial = allocatedMaterials.find(
+    (item) =>
+      getMaterialId(item) === Number(material.material_id)
+  );
 
   if (!allocatedMaterial) {
-    continue;
+    alert("One of the selected materials is no longer allocated.");
+    return;
   }
 
-  const remaining =
-    getCurrentRemaining(
-      allocatedMaterial
+  const remaining = getCurrentRemaining(allocatedMaterial);
+
+  if (material.consumed_qty > remaining + 1e-9) {
+    alert(
+      `Cannot consume ${material.consumed_qty} ${getMaterialUnit(allocatedMaterial)} of ${getMaterialName(allocatedMaterial)}. Only ${remaining} remains.`
     );
+    return;
+  }
 }
 
     setSaving(true);
@@ -337,7 +341,7 @@ for (const material of materials) {
     try {
       const response =
         await fetch(
-          "http://127.0.0.1:8000/material-consumption",
+          `${API_BASE}/material-consumption`,
           {
             method: "POST",
 
@@ -407,7 +411,7 @@ for (const material of materials) {
     try {
       const response =
         await fetch(
-          `http://127.0.0.1:8000/material-consumption/${entryId}`,
+          `${API_BASE}/material-consumption/${entryId}`,
           {
             method: "DELETE",
           }
@@ -478,7 +482,7 @@ const deleteSelectedEntries = async () => {
   try {
     for (const entryId of selectedHistoryIds) {
       const response = await fetch(
-        `http://127.0.0.1:8000/material-consumption/${entryId}`,
+        `${API_BASE}/material-consumption/${entryId}`,
         {
           method: "DELETE",
         }
@@ -529,7 +533,7 @@ const deleteAllEntries = async () => {
 
   try {
     const response = await fetch(
-      `http://127.0.0.1:8000/material-consumption/all/${workOrderId}`,
+      `${API_BASE}/material-consumption/all/${workOrderId}`,
       {
         method: "DELETE",
       }
