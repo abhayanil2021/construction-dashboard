@@ -214,7 +214,7 @@ const [materialsLoading, setMaterialsLoading] = useState(false);
                         0
                 ) || 0
             );
-         
+
 fetchAreaProgress(id);
         } catch (err) {
             console.error(err);
@@ -418,7 +418,7 @@ const deleteAreaProgress = async (entryId) => {
                 const data = await response.json();
 
                 if (!response.ok) {
-                    
+
                     setMaterials([]);
                     return;
                 }
@@ -794,7 +794,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                         margin: "0 auto",
                     }}
                 >
-                 
+
                     <button
                         type="button"
                         onClick={() => navigate("/engineer/work-orders")}
@@ -820,7 +820,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                             boxSizing: "border-box",
                         }}
                     >
-                    
+
                         <div
                             style={{
                                 display: "flex",
@@ -913,7 +913,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                         </div>
 
                         {selectedWorkOrder.status !== "Approved" && (<>
-                      
+
                         <div
                             style={{
                                 marginTop: "35px",
@@ -979,7 +979,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                         >
                                             Quantity
                                         </th>
-                                        
+
                                         <th style={{ ...thStyle, width: "16%", textAlign: "center", whiteSpace: "normal", lineHeight: 1.4, overflowWrap: "anywhere" }}>
                                             Negotiated Rate
                                         </th>
@@ -1072,7 +1072,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                         </div>
                         </>)}
                         {selectedWorkOrder.status === "Approved" && (<>
-                      
+
                         <div
                             style={{
                                 marginTop: "20px",
@@ -1190,7 +1190,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                         background: "#f8fafc",
                     }}
                 >
-                    
+
                     <div
                         style={{
                             display: "grid",
@@ -1414,7 +1414,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                             {item.unit || ""}
                         </div>
                     </div>
-                    
+
                     {itemHistory.length > 0 && (
                         <div
                             style={{
@@ -1594,7 +1594,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                         )}
 
                         {selectedWorkOrder.status !== "Approved" && (<>
-                   
+
                         <div
                             style={{
                                 marginTop: "30px",
@@ -1663,7 +1663,6 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                         <tr>
                                             <th style={thStyle}>Material</th>
                                             <th style={thStyle}>Quantity</th>
-                                            <th style={thStyle}>Unit</th>
                                             <th style={thStyle}>Action</th>
                                         </tr>
                                     </thead>
@@ -1703,9 +1702,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                                     />
                                                 </td>
 
-                                                <td style={tdStyle}>
-                                                    {material.unit}
-                                                </td>
+
 
                                                 <td
                                                     style={{
@@ -1755,7 +1752,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                         </>)}
 
                         {selectedWorkOrder.status !== "Approved" && (<>
-                 
+
                         <div
                             style={{
                                 marginTop: "35px",
@@ -1964,7 +1961,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                         </>)}
 
                         {selectedWorkOrder.status !== "Approved" && (<>
-                     
+
                         <div
                             style={{
                                 marginTop: "40px",
