@@ -41,6 +41,23 @@ def create_project_master_table():
     conn.close()
 
 
+def create_materials_table():
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS materials (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            unit TEXT NOT NULL DEFAULT '',
+            quantity REAL NOT NULL DEFAULT 0
+        )
+    """)
+
+    conn.commit()
+    conn.close()
+
+
 def create_users_table():
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
@@ -60,6 +77,7 @@ def create_users_table():
 
 
 create_project_master_table()
+create_materials_table()
 create_users_table()
 def create_default_users():
     conn = sqlite3.connect(DATABASE_PATH)
