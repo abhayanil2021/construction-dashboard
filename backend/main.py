@@ -23,6 +23,24 @@ DATABASE_PATH = os.path.join(
     "database.db"
 )
 os.makedirs(os.path.dirname(DATABASE_PATH), exist_ok=True)
+def create_project_master_table():
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS project_master (
+            project_id TEXT PRIMARY KEY,
+            project_name TEXT NOT NULL,
+            client_name TEXT NOT NULL,
+            location TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Active'
+        )
+    """)
+
+    conn.commit()
+    conn.close()
+
+
 def create_users_table():
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
@@ -41,6 +59,7 @@ def create_users_table():
     conn.close()
 
 
+create_project_master_table()
 create_users_table()
 def create_default_users():
     conn = sqlite3.connect(DATABASE_PATH)
