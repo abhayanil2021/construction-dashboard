@@ -21,7 +21,7 @@ function MaterialsPage() {
 
   const loadMaterials = async () => {
     try {
-      const response = await fetch(`${API_URL}/materials`);
+      const response = await fetch(`${API_BASE}/materials`);
 
       if (!response.ok) {
         throw new Error("Failed to load materials");
@@ -63,8 +63,8 @@ function MaterialsPage() {
     setSubmitting(true);
 
     const url = editingId
-      ? `${API_URL}/materials/${editingId}`
-      : `${API_URL}/materials`;
+      ? `${API_BASE}/materials/${editingId}`
+      : `${API_BASE}/materials`;
 
     const method = editingId ? "PUT" : "POST";
 
@@ -133,7 +133,7 @@ function MaterialsPage() {
 
   const handleDelete = async (id) => {
   try {
-    const response = await fetch(`${API_URL}/materials/${id}`, {
+    const response = await fetch(`${API_BASE}/materials/${id}`, {
       method: "DELETE",
     });
 
