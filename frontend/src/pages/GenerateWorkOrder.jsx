@@ -203,6 +203,9 @@ export default function GenerateWorkOrder() {
     const [inventoryMaterials, setInventoryMaterials] = useState([]);
     const [materialsLoading, setMaterialsLoading] = useState(true);
     const [materialsError, setMaterialsError] = useState("");
+    const [manualMaterialRows, setManualMaterialRows] = useState([]);
+    const [selectedInventoryMaterialId, setSelectedInventoryMaterialId] = useState("");
+    const [manualMaterialQuantity, setManualMaterialQuantity] = useState("");
     const [loading, setLoading] = useState(false);
     const [generated, setGenerated] = useState(false);
     const [modal, setModal] = useState(null);
@@ -309,53 +312,64 @@ export default function GenerateWorkOrder() {
         0
     );
 
-    // Auto-allocate only when a selected BOQ row is an explicit material line.
-    // Match by normalized name (and unit when both are present); never guess
-    // material norms from a construction activity quantity.
-    const normalizeMaterialKey = (value) =>
-        String(value ?? "")
-            .toLowerCase()
-            .replace(/[^a-z0-9]/g, "");
+    // Material allocations are entered manually by the user and are independent
+    // of BOQ descriptions/quantities. BOQ work items remain a separate section.
+    const addManualMaterial = () => {
+        const materialId = Number(selectedInventoryMaterialId);
+        const quantity = Number(String(manualMaterialQuantity).replace(/,/g, "").trim());
+        const material = inventoryMaterials.find((item) => Number(item.id) === materialId);
 
-    const autoMaterials = (() => {
-        const allocations = new Map();
+        if (!material || !Number.isFinite(quantity) || quantity <= 0) {
+            setModal({
+                type: "error",
+                title: "Invalid material allocation",
+                message: "Select an inventory material and enter a quantity greater than zero.",
+            });
+            return;
+        }
 
-        selectedItems.forEach((item) => {
-            const description = normalizeMaterialKey(getDescription(item));
-            const rawQuantity = String(getQuantity(item) ?? "")
-                .replace(/,/g, "")
-                .trim();
-            const quantity = Number(rawQuantity);
-            const boqUnit = normalizeMaterialKey(getUnit(item));
-
-            if (!description || !rawQuantity || !Number.isFinite(quantity) || quantity <= 0) {
-                return;
+        setManualMaterialRows((current) => {
+            const existing = current.find((row) => Number(row.material_id) === materialId);
+            if (existing) {
+                return current.map((row) =>
+                    Number(row.material_id) === materialId
+                        ? { ...row, quantity: row.quantity + quantity }
+                        : row
+                );
             }
 
-            const material = inventoryMaterials.find((candidate) => {
-                const materialName = normalizeMaterialKey(candidate.name);
-                const materialUnit = normalizeMaterialKey(candidate.unit);
-                return materialName === description &&
-                    (!boqUnit || !materialUnit || boqUnit === materialUnit);
-            });
-
-            if (!material) return;
-
-            const id = Number(material.id);
-            if (!Number.isFinite(id)) return;
-
-            const existing = allocations.get(id);
-            allocations.set(id, {
-                material_id: id,
-                name: material.name,
-                unit: material.unit || getUnit(item) || "",
-                stock: Number(material.quantity) || 0,
-                quantity: (existing?.quantity || 0) + quantity,
-            });
+            return [
+                ...current,
+                {
+                    material_id: materialId,
+                    name: material.name,
+                    unit: material.unit || "",
+                    stock: Number(material.quantity) || 0,
+                    quantity,
+                },
+            ];
         });
 
-        return Array.from(allocations.values());
-    })();
+        setSelectedInventoryMaterialId("");
+        setManualMaterialQuantity("");
+    };
+
+    const updateManualMaterialQuantity = (materialId, value) => {
+        const quantity = value === "" ? "" : Number(String(value).replace(/,/g, ""));
+        setManualMaterialRows((current) =>
+            current.map((row) =>
+                Number(row.material_id) === Number(materialId)
+                    ? { ...row, quantity: value === "" ? "" : quantity }
+                    : row
+            )
+        );
+    };
+
+    const removeManualMaterial = (materialId) => {
+        setManualMaterialRows((current) =>
+            current.filter((row) => Number(row.material_id) !== Number(materialId))
+        );
+    };
 
     const handleGenerate = async (event) => {
         event.preventDefault();
@@ -560,12 +574,13 @@ export default function GenerateWorkOrder() {
             };
         });
 
-        // Derive allocations from selected BOQ material rows. The BOQ quantity
-        // is used only when the BOQ description matches an inventory material.
-        const materialsPayload = autoMaterials.map(({ material_id, quantity }) => ({
-            material_id,
-            quantity,
-        }));
+        // Allocations are entered manually, regardless of BOQ item descriptions.
+        const materialsPayload = manualMaterialRows
+            .filter((material) => Number.isFinite(Number(material.quantity)) && Number(material.quantity) > 0)
+            .map(({ material_id, quantity }) => ({
+                material_id,
+                quantity: Number(quantity),
+            }));
 
         if (materialsLoading) {
             return setModal({
@@ -586,23 +601,20 @@ export default function GenerateWorkOrder() {
         if (materialsPayload.length === 0) {
             return setModal({
                 type: "error",
-                title: "No BOQ material lines matched",
-                message:
-                    "No selected BOQ row exactly matched an inventory material name and unit. " +
-                    "Automatic allocation cannot calculate material norms from work activities. " +
-                    "Add explicit material rows/quantities to the BOQ or configure a BOQ-to-material norm mapping before generating this work order.",
+                title: "No materials allocated",
+                message: "Manually add at least one inventory material and its required quantity before generating the work order.",
             });
         }
 
-        const insufficientStock = autoMaterials.find(
-            (material) => material.quantity > material.stock
+        const insufficientStock = manualMaterialRows.find(
+            (material) => Number(material.quantity) > Number(material.stock)
         );
         if (insufficientStock) {
             return setModal({
                 type: "error",
                 title: "Insufficient stock",
                 message:
-                    `${insufficientStock.name}: BOQ requires ${formatNumber(insufficientStock.quantity)} ` +
+                    `${insufficientStock.name}: allocation requires ${formatNumber(insufficientStock.quantity)} ` +
                     `${insufficientStock.unit}, but current stock is ${formatNumber(insufficientStock.stock)}.`,
             });
         }
@@ -799,43 +811,107 @@ export default function GenerateWorkOrder() {
                 </section>
 
                 <section style={styles.card}>
-                    <h2 style={styles.heading}>Automatically Allocated Materials</h2>
+                    <h2 style={styles.heading}>Manual Material Allocation</h2>
                     <p style={{ color: "#475569", marginTop: "-12px", marginBottom: "20px" }}>
-                        Quantities are taken from selected BOQ rows that match inventory material names and units.
-                        Stock is deducted only after approval. Material quantities are not manually entered here.
+                        Select inventory materials and enter the quantities required for this work order.
+                        Allocation is completely independent of the BOQ descriptions and quantities.
+                        Stock is deducted only after the work order is approved.
                     </p>
+
                     {materialsLoading ? (
                         <p>Loading inventory materials…</p>
                     ) : materialsError ? (
                         <p style={{ color: "#b91c1c" }}>{materialsError}</p>
-                    ) : autoMaterials.length === 0 ? (
-                        <p style={{ color: "#b45309" }}>
-                            No selected BOQ rows currently match an inventory material. Generation will be blocked
-                            until explicit material BOQ lines or a material-norm mapping are available.
-                        </p>
+                    ) : inventoryMaterials.length === 0 ? (
+                        <p style={{ color: "#b45309" }}>No inventory materials are available. Add materials to inventory first.</p>
                     ) : (
-                        <div style={styles.tableContainer}>
-                            <table style={{ ...styles.table, minWidth: "650px" }}>
-                                <thead>
-                                    <tr>
-                                        <th style={styles.th}>Material</th>
-                                        <th style={styles.th}>Unit</th>
-                                        <th style={styles.th}>Required from BOQ</th>
-                                        <th style={styles.th}>Current Stock</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {autoMaterials.map((material) => (
-                                        <tr key={material.material_id}>
-                                            <td style={{ ...styles.td, textAlign: "left" }}>{material.name}</td>
-                                            <td style={styles.td}>{material.unit || "—"}</td>
-                                            <td style={styles.td}>{formatNumber(material.quantity)}</td>
-                                            <td style={styles.td}>{formatNumber(material.stock)}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        <>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "end", marginBottom: "18px" }}>
+                                <label style={{ ...styles.label, minWidth: "240px", flex: "2" }}>
+                                    Inventory Material
+                                    <select
+                                        value={selectedInventoryMaterialId}
+                                        onChange={(event) => setSelectedInventoryMaterialId(event.target.value)}
+                                        style={styles.input}
+                                    >
+                                        <option value="">Select material</option>
+                                        {inventoryMaterials.map((material) => (
+                                            <option key={material.id} value={material.id}>
+                                                {material.name} — Stock: {formatNumber(material.quantity)} {material.unit || ""}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+
+                                <label style={{ ...styles.label, minWidth: "150px", flex: "1" }}>
+                                    Allocation Quantity
+                                    <input
+                                        type="number"
+                                        min="0.001"
+                                        step="any"
+                                        value={manualMaterialQuantity}
+                                        onChange={(event) => setManualMaterialQuantity(event.target.value)}
+                                        placeholder="Enter quantity"
+                                        style={styles.input}
+                                    />
+                                </label>
+
+                                <button
+                                    type="button"
+                                    className="btn btn-primary"
+                                    onClick={addManualMaterial}
+                                    disabled={materialsLoading || Boolean(materialsError)}
+                                >
+                                    Add Material
+                                </button>
+                            </div>
+
+                            {manualMaterialRows.length === 0 ? (
+                                <p style={{ color: "#b45309" }}>No materials added yet. Add each material and its quantity manually.</p>
+                            ) : (
+                                <div style={styles.tableContainer}>
+                                    <table style={{ ...styles.table, minWidth: "680px" }}>
+                                        <thead>
+                                            <tr>
+                                                <th style={styles.th}>Material</th>
+                                                <th style={styles.th}>Unit</th>
+                                                <th style={styles.th}>Allocated Quantity</th>
+                                                <th style={styles.th}>Current Stock</th>
+                                                <th style={styles.th}>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {manualMaterialRows.map((material) => (
+                                                <tr key={material.material_id}>
+                                                    <td style={{ ...styles.td, textAlign: "left" }}>{material.name}</td>
+                                                    <td style={styles.td}>{material.unit || "—"}</td>
+                                                    <td style={styles.td}>
+                                                        <input
+                                                            type="number"
+                                                            min="0.001"
+                                                            step="any"
+                                                            value={material.quantity}
+                                                            onChange={(event) => updateManualMaterialQuantity(material.material_id, event.target.value)}
+                                                            style={{ ...styles.input, maxWidth: "150px", margin: "0 auto" }}
+                                                        />
+                                                    </td>
+                                                    <td style={styles.td}>{formatNumber(material.stock)}</td>
+                                                    <td style={styles.td}>
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn-secondary"
+                                                            onClick={() => removeManualMaterial(material.material_id)}
+                                                        >
+                                                            Remove
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </>
                     )}
                 </section>
 
