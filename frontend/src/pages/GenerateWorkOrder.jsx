@@ -274,7 +274,7 @@ export default function GenerateWorkOrder() {
             return setModal({
                 type: "error",
                 title: "Check material allocations",
-                message: invalidMaterialAllocations.join("\n")
+                message: invalidMaterialAllocations.join("\\n")
             });
         }
 
@@ -406,6 +406,60 @@ export default function GenerateWorkOrder() {
                                     </tr>;
                                 })}</tbody>
                                 <tfoot><tr><td style={styles.totalCell} colSpan={6}>Total Work Order Amount (As per BOQ)</td><td style={styles.totalCell}>{formatNumber(totalAmount)}</td></tr></tfoot>
+                            </table>
+                        </div>
+                    )}
+                </section>
+
+                <section style={styles.card}>
+                    <h2 style={styles.heading}>Materials Required</h2>
+                    <p style={styles.materialHelp}>
+                        Enter the quantity of each material to allocate to this work order.
+                        Leave a quantity blank or enter 0 if the material is not required.
+                        Allocated quantities are checked against available stock.
+                    </p>
+
+                    {materialsLoading ? (
+                        <p>Loading materials inventory…</p>
+                    ) : materialsError ? (
+                        <p style={styles.errorText}>{materialsError}</p>
+                    ) : materials.length === 0 ? (
+                        <p>No materials are available in the inventory. Add materials and stock in the Materials section first.</p>
+                    ) : (
+                        <div style={styles.tableContainer}>
+                            <table style={styles.materialTable}>
+                                <thead>
+                                    <tr>
+                                        <th style={styles.th}>Material</th>
+                                        <th style={styles.th}>Unit</th>
+                                        <th style={styles.th}>Available Stock</th>
+                                        <th style={styles.th}>Allocate Quantity</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {materials.map((material) => (
+                                        <tr key={material.id}>
+                                            <td style={{ ...styles.td, textAlign: "left" }}>{material.name}</td>
+                                            <td style={styles.td}>{material.unit || "—"}</td>
+                                            <td style={styles.td}>
+                                                {formatNumber(material.quantity)} {material.unit || ""}
+                                            </td>
+                                            <td style={styles.td}>
+                                                <input
+                                                    style={styles.rateInput}
+                                                    type="number"
+                                                    min="0"
+                                                    max={Number(material.quantity) || 0}
+                                                    step="any"
+                                                    value={materialQuantities[material.id] ?? ""}
+                                                    onChange={(e) => updateMaterialQuantity(material.id, e.target.value)}
+                                                    placeholder="0"
+                                                    aria-label={`Allocate ${material.name}`}
+                                                />
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
                             </table>
                         </div>
                     )}
