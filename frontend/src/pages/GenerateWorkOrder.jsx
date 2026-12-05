@@ -466,7 +466,7 @@ export default function GenerateWorkOrder() {
                 </section>
 
                 <div style={styles.actions}>
-                    <button type="submit" disabled={loading || generated || selectedItems.length === 0 || materialsLoading || Boolean(materialsError)} style={styles.generateButton}>
+                    <button type="submit" disabled={loading || generated || selectedItems.length === 0} style={styles.generateButton}>
                         {loading ? "Generating..." : generated ? "Work Order Generated" : "Generate Work Order"}
                     </button>
                 </div>
