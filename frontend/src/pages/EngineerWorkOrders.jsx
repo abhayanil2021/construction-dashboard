@@ -33,6 +33,8 @@ export default function EngineerWorkOrders() {
     const { workOrderId } = useParams();
 
     const [workOrders, setWorkOrders] = useState([]);
+    const [approvedWorkOrders, setApprovedWorkOrders] = useState([]);
+    const [approvedLoading, setApprovedLoading] = useState(false);
     const [selectedWorkOrder, setSelectedWorkOrder] = useState(null);
 
     const [loading, setLoading] = useState(true);
@@ -57,6 +59,7 @@ export default function EngineerWorkOrders() {
             fetchWorkOrder(workOrderId);
         } else {
             fetchPendingWorkOrders();
+            fetchApprovedWorkOrders();
         }
     }, [workOrderId]);
 
@@ -87,6 +90,50 @@ export default function EngineerWorkOrders() {
             setError(err.message || "Failed to load work orders.");
         } finally {
             setLoading(false);
+        }
+    };
+
+    /* =====================================================
+       LOAD APPROVED WORK ORDERS
+    ===================================================== */
+
+    const fetchApprovedWorkOrders = async () => {
+        try {
+            setApprovedLoading(true);
+
+            let response = await fetch(
+                `${API_BASE}/site-engineer/approved-work-orders`
+            );
+            let data = await response.json();
+
+            // Compatibility fallback for backend versions without this endpoint.
+            if (response.status === 404) {
+                response = await fetch(`${API_BASE}/generated-work-orders`);
+                data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.detail || "Failed to load approved work orders."
+                    );
+                }
+
+                data = Array.isArray(data)
+                    ? data.filter((order) =>
+                        String(order.status || "").trim().toLowerCase() === "approved"
+                    )
+                    : [];
+            } else if (!response.ok) {
+                throw new Error(
+                    data.detail || "Failed to load approved work orders."
+                );
+            }
+
+            setApprovedWorkOrders(Array.isArray(data) ? data : []);
+        } catch (err) {
+            console.error("LOAD APPROVED WORK ORDERS ERROR:", err);
+            setError(err.message || "Failed to load approved work orders.");
+        } finally {
+            setApprovedLoading(false);
         }
     };
 
@@ -146,6 +193,14 @@ export default function EngineerWorkOrders() {
                 Number(
                     header.unskilled_workers ??
                         header.unskilled_worker_count ??
+                        0
+                ) || 0
+            );
+
+            setSemiSkilledWorkers(
+                Number(
+                    header.semi_skilled_workers ??
+                        header.semi_skilled_worker_count ??
                         0
                 ) || 0
             );
@@ -1141,32 +1196,6 @@ export default function EngineerWorkOrders() {
                             </div>
                         </div>
 
-                        {/* MATERIAL CONSUMPTION */}
-                        <div
-                            style={{
-                                marginTop: "20px",
-                                display: "flex",
-                                justifyContent: "flex-start",
-                            }}
-                        >
-                            <button
-                                type="button"
-                                onClick={openMaterialConsumption}
-                                style={{
-                                    padding: "13px 24px",
-                                    background: "#f59e0b",
-                                    color: "#ffffff",
-                                    border: "none",
-                                    borderRadius: "8px",
-                                    cursor: "pointer",
-                                    fontSize: "16px",
-                                    fontWeight: 600,
-                                }}
-                            >
-                                📦 Material Consumption →
-                            </button>
-                        </div>
-
                         {/* REMARK AND APPROVAL */}
                         <div
                             style={{
@@ -1410,6 +1439,78 @@ export default function EngineerWorkOrders() {
                         ))}
                     </div>
                 )}
+
+                <section
+                    style={{
+                        marginTop: "35px",
+                        background: "white",
+                        padding: "25px",
+                        borderRadius: "10px",
+                        border: "1px solid #e2e8f0",
+                    }}
+                >
+                    <h1 style={{ marginTop: 0 }}>Approved Work Orders</h1>
+                    <p style={{ color: "#64748b" }}>
+                        Material consumption is available only after a work order is approved.
+                    </p>
+
+                    {approvedLoading ? (
+                        <p>Loading approved work orders...</p>
+                    ) : approvedWorkOrders.length === 0 ? (
+                        <p>No approved work orders found.</p>
+                    ) : (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
+                            {approvedWorkOrders.map((workOrder) => (
+                                <div
+                                    key={`approved-${workOrder.id}`}
+                                    style={{
+                                        padding: "20px",
+                                        border: "1px solid #e2e8f0",
+                                        borderRadius: "8px",
+                                        display: "flex",
+                                        flexWrap: "wrap",
+                                        justifyContent: "space-between",
+                                        alignItems: "center",
+                                        gap: "15px",
+                                    }}
+                                >
+                                    <div>
+                                        <h3 style={{ margin: "0 0 8px" }}>
+                                            Work Order #{workOrder.id}
+                                        </h3>
+                                        <div style={{ color: "#64748b" }}>
+                                            Project: {workOrder.project_id || "-"}
+                                            {" · "}Contractor: {workOrder.contractor_name || "-"}
+                                        </div>
+                                        <div style={{ marginTop: "6px", color: "#15803d", fontWeight: 600 }}>
+                                            {workOrder.status || "Approved"}
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            navigate(
+                                                `/work-orders/${workOrder.project_id}/${workOrder.id}/material`
+                                            )
+                                        }
+                                        style={{
+                                            padding: "12px 20px",
+                                            background: "#f59e0b",
+                                            color: "#fff",
+                                            border: "none",
+                                            borderRadius: "7px",
+                                            cursor: "pointer",
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        📦 Material Consumption →
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </section>
             </div>
         </div>
     );
