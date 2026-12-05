@@ -51,42 +51,55 @@ export default function ProjectMaster() {
     setStatus("Active");
   };
 
-  const saveProject = async (event) => {
-    event.preventDefault();
+  
+const saveProject = async (event) => {
+  event.preventDefault();
 
-    if (!projectId.trim() || !projectName.trim()) {
-      alert("Project ID and Project Name are required.");
-      return;
+  if (!projectId.trim() || !projectName.trim()) {
+    alert("Project ID and Project Name are required.");
+    return;
+  }
+
+  try {
+    setSaving(true);
+
+    const response = await fetch(`${API_BASE}/projects`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        project_id: projectId.trim(),
+        project_name: projectName.trim(),
+        client_name: clientName.trim(),
+        location: location.trim(),
+        status,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.detail || data.message || "Unable to save project."
+      );
     }
 
-    try {
-      setSaving(true);
+    // Save succeeded: close modal and clear the form
+    setShowModal(false);
+    resetForm();
 
-      const response = await fetch(`${API_BASE}/projects`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          project_id: projectId.trim(),
-          project_name: projectName.trim(),
-          client_name: clientName.trim(),
-          location: location.trim(),
-          status,
-        }),
-      });
+    // Refresh the project table without a page reload
+    await loadProjects();
 
-      const data = await response.json();
+    alert("Project saved successfully.");
 
-      if (!response.ok) {
-        throw new Error(data.detail || data.message || "Unable to save project.");
-      }
+  } catch (err) {
+    console.error("Save project error:", err);
+    alert(err.message || "Unable to save project.");
+  } finally {
+    setSaving(false);
+  }
+};
 
-    } catch (err) {
-      console.error("Save project error:", err);
-      alert(err.message || "Unable to save project.");
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const deleteProject = async (id) => {
     const confirmed = window.confirm(
