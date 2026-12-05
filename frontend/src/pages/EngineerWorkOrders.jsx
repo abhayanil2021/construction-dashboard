@@ -38,14 +38,14 @@ export default function EngineerWorkOrders() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    const [rejecting, setRejecting] = useState(false);
-    const [rejectionReason, setRejectionReason] = useState("");
+    const [remark, setRemark] = useState("");
 
     const [materials, setMaterials] = useState([]);
     const [selectedMaterials, setSelectedMaterials] = useState([]);
     const [materialsLoading, setMaterialsLoading] = useState(true);
 
     const [skilledWorkers, setSkilledWorkers] = useState(0);
+    const [semiSkilledWorkers, setSemiSkilledWorkers] = useState(0);
     const [unskilledWorkers, setUnskilledWorkers] = useState(0);
 
     /* =====================================================
@@ -310,6 +310,14 @@ export default function EngineerWorkOrders() {
         setUnskilledWorkers((previous) => Math.max(0, previous - 1));
     };
 
+    const increaseSemiSkilledWorkers = () => {
+        setSemiSkilledWorkers((previous) => previous + 1);
+    };
+
+    const decreaseSemiSkilledWorkers = () => {
+        setSemiSkilledWorkers((previous) => Math.max(0, previous - 1));
+    };
+
     /* =====================================================
        APPROVE WORK ORDER
     ===================================================== */
@@ -326,6 +334,21 @@ export default function EngineerWorkOrders() {
                 `${API_BASE}/site-engineer/work-orders/${selectedWorkOrder.id}/approve`,
                 {
                     method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        skilled_workers: Number(skilledWorkers) || 0,
+                        semi_skilled_workers: Number(semiSkilledWorkers) || 0,
+                        unskilled_workers: Number(unskilledWorkers) || 0,
+                        remark: remark.trim(),
+                        materials: selectedMaterials
+                            .filter((material) => Number(material.quantity) > 0)
+                            .map((material) => ({
+                                material_id: material.id,
+                                quantity: Number(material.quantity),
+                            })),
+                    }),
                 }
             );
 
@@ -342,52 +365,6 @@ export default function EngineerWorkOrders() {
         } catch (err) {
             console.error(err);
             setError(err.message || "Failed to approve work order.");
-        }
-    };
-
-    /* =====================================================
-       REJECT WORK ORDER
-    ===================================================== */
-
-    const handleReject = async () => {
-        if (!selectedWorkOrder) {
-            return;
-        }
-
-        if (!rejectionReason.trim()) {
-            setError("Please enter a rejection reason.");
-            return;
-        }
-
-        try {
-            setError("");
-
-            const response = await fetch(
-                `${API_BASE}/site-engineer/work-orders/${selectedWorkOrder.id}/reject`,
-                {
-                    method: "PUT",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                        reason: rejectionReason.trim(),
-                    }),
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.detail || "Failed to reject work order."
-                );
-            }
-
-            alert(data.message || "Work Order rejected.");
-            navigate("/engineer/work-orders");
-        } catch (err) {
-            console.error(err);
-            setError(err.message || "Failed to reject work order.");
         }
     };
 
@@ -1135,6 +1112,33 @@ export default function EngineerWorkOrders() {
                                     </button>
                                 </div>
                             </div>
+
+                            {/* SEMI-SKILLED */}
+                            <div
+                                style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    padding: "15px 20px",
+                                    border: "1px solid #ddd",
+                                    borderRadius: "8px",
+                                }}
+                            >
+                                <span style={{ fontSize: "18px", fontWeight: 600 }}>
+                                    Semi-Skilled Workers
+                                </span>
+                                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                    <span style={{ minWidth: "50px", textAlign: "center", fontSize: "20px", fontWeight: 600 }}>
+                                        {semiSkilledWorkers}
+                                    </span>
+                                    <button type="button" onClick={increaseSemiSkilledWorkers} style={{ ...actionButtonStyle, background: "#16a34a" }}>
+                                        +
+                                    </button>
+                                    <button type="button" onClick={decreaseSemiSkilledWorkers} style={{ ...actionButtonStyle, background: "#dc2626" }}>
+                                        −
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         {/* MATERIAL CONSUMPTION */}
@@ -1163,7 +1167,7 @@ export default function EngineerWorkOrders() {
                             </button>
                         </div>
 
-                        {/* APPROVAL / REJECTION */}
+                        {/* REMARK AND APPROVAL */}
                         <div
                             style={{
                                 marginTop: "40px",
@@ -1171,120 +1175,41 @@ export default function EngineerWorkOrders() {
                                 paddingTop: "25px",
                             }}
                         >
-                            {rejecting && (
-                                <div style={{ marginBottom: "20px" }}>
-                                    <label
-                                        style={{
-                                            fontWeight: 600,
-                                        }}
-                                    >
-                                        Rejection Reason
-                                    </label>
-
-                                    <textarea
-                                        value={rejectionReason}
-                                        onChange={(event) =>
-                                            setRejectionReason(
-                                                event.target.value
-                                            )
-                                        }
-                                        rows={4}
-                                        style={{
-                                            display: "block",
-                                            width: "100%",
-                                            marginTop: "8px",
-                                            padding: "10px",
-                                            boxSizing: "border-box",
-                                            border: "1px solid #cbd5e1",
-                                            borderRadius: "6px",
-                                        }}
-                                        placeholder="Enter the reason for rejecting this work order"
-                                    />
-                                </div>
-                            )}
-
-                            {!rejecting ? (
-                                <div
-                                    style={{
-                                        display: "flex",
-                                        gap: "15px",
-                                    }}
-                                >
-                                    <button
-                                        type="button"
-                                        onClick={handleApprove}
-                                        style={{
-                                            padding: "12px 25px",
-                                            background: "#16a34a",
-                                            color: "white",
-                                            border: "none",
-                                            borderRadius: "6px",
-                                            cursor: "pointer",
-                                            fontWeight: 600,
-                                        }}
-                                    >
-                                        Approve Work Order
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => setRejecting(true)}
-                                        style={{
-                                            padding: "12px 25px",
-                                            background: "#dc2626",
-                                            color: "white",
-                                            border: "none",
-                                            borderRadius: "6px",
-                                            cursor: "pointer",
-                                            fontWeight: 600,
-                                        }}
-                                    >
-                                        Reject Work Order
-                                    </button>
-                                </div>
-                            ) : (
-                                <div
-                                    style={{
-                                        display: "flex",
-                                        gap: "15px",
-                                    }}
-                                >
-                                    <button
-                                        type="button"
-                                        onClick={handleReject}
-                                        style={{
-                                            padding: "12px 25px",
-                                            background: "#dc2626",
-                                            color: "white",
-                                            border: "none",
-                                            borderRadius: "6px",
-                                            cursor: "pointer",
-                                            fontWeight: 600,
-                                        }}
-                                    >
-                                        Confirm Rejection
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setRejecting(false);
-                                            setRejectionReason("");
-                                            setError("");
-                                        }}
-                                        style={{
-                                            padding: "12px 25px",
-                                            background: "#e2e8f0",
-                                            color: "#334155",
-                                            border: "none",
-                                            borderRadius: "6px",
-                                            cursor: "pointer",
-                                        }}
-                                    >
-                                        Cancel
-                                    </button>
-                                </div>
-                            )}
+                            <label style={{ display: "block", fontWeight: 600, marginBottom: "8px" }}>
+                                Remark
+                            </label>
+                            <textarea
+                                value={remark}
+                                onChange={(event) => setRemark(event.target.value)}
+                                rows={4}
+                                placeholder="Enter site engineer remark (optional)"
+                                style={{
+                                    display: "block",
+                                    width: "100%",
+                                    marginBottom: "20px",
+                                    padding: "12px",
+                                    boxSizing: "border-box",
+                                    border: "1px solid #cbd5e1",
+                                    borderRadius: "6px",
+                                    font: "inherit",
+                                    resize: "vertical",
+                                }}
+                            />
+                            <button
+                                type="button"
+                                onClick={handleApprove}
+                                style={{
+                                    padding: "12px 25px",
+                                    background: "#16a34a",
+                                    color: "white",
+                                    border: "none",
+                                    borderRadius: "6px",
+                                    cursor: "pointer",
+                                    fontWeight: 600,
+                                }}
+                            >
+                                Approve Work Order
+                            </button>
                         </div>
                     </div>
                 </div>
