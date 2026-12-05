@@ -3673,6 +3673,9 @@ class GeneratedWorkOrderItem(BaseModel):
 class GeneratedWorkOrderMaterial(BaseModel):
     material_id: int
     quantity: float = 0
+class SiteEngineerMaterialAllocationRequest(BaseModel):
+    materials: list[GeneratedWorkOrderMaterial] = []
+
 class GenerateWorkOrderRequest(BaseModel):
 
     project_id: str
@@ -3689,7 +3692,6 @@ class GenerateWorkOrderRequest(BaseModel):
 
     items: list[GeneratedWorkOrderItem]
 
-    materials: list[GeneratedWorkOrderMaterial] = []
 @app.get("/site-engineer/approved-work-orders")
 def get_approved_work_orders():
     conn = sqlite3.connect(DATABASE_PATH)
@@ -3893,46 +3895,6 @@ def create_generated_work_order(data: GenerateWorkOrderRequest):
             )
 
 
-        material_allocations = []
-
-        for material in data.materials:
-
-            if material.quantity < 0:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Material quantity cannot be negative"
-                )
-
-            if material.quantity == 0:
-                continue
-
-            cursor.execute("""
-                SELECT
-                    id,
-                    name,
-                    unit,
-                    quantity
-                FROM materials
-                WHERE id = ?
-            """, (material.material_id,))
-
-            material_row = cursor.fetchone()
-
-            if not material_row:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Material with ID {material.material_id} was not found"
-                )
-
-            material_id, material_name, material_unit, available_quantity = material_row
-
-            # Planned quantity is attached to the pending work order now.
-            # Stock is deducted only after approval, inside the approval transaction.
-            material_allocations.append({
-                "material_id": material_id,
-                "quantity": float(material.quantity)
-            })
-
         cursor.execute("""
             INSERT INTO generated_work_orders (
                 project_id,
@@ -3996,26 +3958,6 @@ def create_generated_work_order(data: GenerateWorkOrderRequest):
                 item.negotiable_rate,
                 item.approved_rate,
                 item_amount
-            ))
-
-
-
-
-
-
-        for material in material_allocations:
-
-            cursor.execute("""
-                INSERT INTO generated_work_order_materials (
-                    generated_work_order_id,
-                    material_id,
-                    quantity
-                )
-                VALUES (?, ?, ?)
-            """, (
-                work_order_id,
-                material["material_id"],
-                material["quantity"]
             ))
 
 
@@ -4616,6 +4558,74 @@ def get_approved_work_orders():
 
     finally:
         conn.close()
+@app.put("/site-engineer/work-orders/{work_order_id}/materials")
+def save_site_engineer_work_order_materials(
+    work_order_id: int,
+    data: SiteEngineerMaterialAllocationRequest,
+):
+    """Replace pending work-order allocations without checking or deducting stock."""
+    conn = sqlite3.connect(DATABASE_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("BEGIN IMMEDIATE")
+        cursor.execute(
+            "SELECT id, status FROM generated_work_orders WHERE id = ?",
+            (work_order_id,),
+        )
+        work_order = cursor.fetchone()
+        if not work_order:
+            raise HTTPException(status_code=404, detail="Work Order not found")
+        if work_order["status"] != "Pending Approval":
+            raise HTTPException(
+                status_code=400,
+                detail="Materials can only be allocated before work-order approval.",
+            )
+
+        normalized = {}
+        for item in data.materials:
+            material_id = int(item.material_id)
+            quantity = float(item.quantity)
+            if quantity <= 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Each allocation quantity must be greater than zero.",
+                )
+            cursor.execute("SELECT id FROM materials WHERE id = ?", (material_id,))
+            if not cursor.fetchone():
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Inventory material {material_id} was not found.",
+                )
+            normalized[material_id] = normalized.get(material_id, 0.0) + quantity
+
+        cursor.execute(
+            "DELETE FROM generated_work_order_materials WHERE generated_work_order_id = ?",
+            (work_order_id,),
+        )
+        for material_id, quantity in normalized.items():
+            cursor.execute(
+                """
+                INSERT INTO generated_work_order_materials
+                    (generated_work_order_id, material_id, quantity)
+                VALUES (?, ?, ?)
+                """,
+                (work_order_id, material_id, quantity),
+            )
+
+        conn.commit()
+        return {"message": "Material allocations saved. Inventory stock was not checked or deducted."}
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception as exc:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=str(exc))
+    finally:
+        conn.close()
+
+
 @app.put("/site-engineer/work-orders/{work_order_id}/approve")
 def approve_generated_work_order(
     work_order_id: int,
@@ -4654,54 +4664,6 @@ def approve_generated_work_order(
                 status_code=400,
                 detail="Only pending work orders can be approved"
             )
-
-        # Reserve/deduct planned material quantities only on approval.
-        cursor.execute("""
-            SELECT materials_deducted
-            FROM generated_work_orders
-            WHERE id = ?
-        """, (work_order_id,))
-        deduction_state = cursor.fetchone()
-        already_deducted = bool(deduction_state[0]) if deduction_state else False
-
-        if not already_deducted:
-            cursor.execute("""
-                SELECT gwm.material_id, gwm.quantity, m.name, m.unit, m.quantity
-                FROM generated_work_order_materials gwm
-                JOIN materials m ON m.id = gwm.material_id
-                WHERE gwm.generated_work_order_id = ?
-                ORDER BY gwm.material_id
-            """, (work_order_id,))
-            planned_materials = cursor.fetchall()
-
-            for material_id, allocated_qty, material_name, material_unit, stock_qty in planned_materials:
-                allocated_qty = float(allocated_qty or 0)
-                stock_qty = float(stock_qty or 0)
-                if allocated_qty < 0:
-                    raise HTTPException(status_code=400, detail=f"Invalid allocation quantity for {material_name}.")
-                if allocated_qty > stock_qty + 1e-9:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=(f"Insufficient {material_name} stock to approve. "
-                               f"Required: {allocated_qty} {material_unit}; "
-                               f"available: {stock_qty} {material_unit}.")
-                    )
-                cursor.execute("""
-                    UPDATE materials
-                    SET quantity = quantity - ?
-                    WHERE id = ? AND quantity >= ?
-                """, (allocated_qty, material_id, allocated_qty))
-                if cursor.rowcount != 1:
-                    raise HTTPException(
-                        status_code=409,
-                        detail=f"Stock changed while approving {material_name}. Refresh and retry."
-                    )
-
-            cursor.execute("""
-                UPDATE generated_work_orders
-                SET materials_deducted = 1
-                WHERE id = ?
-            """, (work_order_id,))
 
         project_id = work_order["project_id"]
 

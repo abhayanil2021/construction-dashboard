@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import API_BASE from "../config/api";
+
+const API_BASE = "http://127.0.0.1:8000";
 
 const thStyle = {
     padding: "12px",
@@ -14,23 +15,6 @@ const tdStyle = {
     padding: "12px",
     border: "1px solid #cbd5e1",
     verticalAlign: "top",
-};
-
-const formatEntryTime = (createdAt) => {
-    if (!createdAt) return "-";
-
-    const normalized = String(createdAt).includes("T")
-        ? String(createdAt)
-        : `${String(createdAt).replace(" ", "T")}Z`;
-    const parsed = new Date(normalized);
-
-    if (Number.isNaN(parsed.getTime())) return String(createdAt);
-
-    return parsed.toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-    });
 };
 
 const actionButtonStyle = {
@@ -50,71 +34,54 @@ export default function EngineerWorkOrders() {
 
     const [workOrders, setWorkOrders] = useState([]);
     const [selectedWorkOrder, setSelectedWorkOrder] = useState(null);
-    const [approvedWorkOrders, setApprovedWorkOrders] = useState([]);
+
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
     const [rejecting, setRejecting] = useState(false);
     const [rejectionReason, setRejectionReason] = useState("");
 
+    const [materials, setMaterials] = useState([]);
+    const [selectedMaterials, setSelectedMaterials] = useState([]);
+    const [materialsLoading, setMaterialsLoading] = useState(true);
+
     const [skilledWorkers, setSkilledWorkers] = useState(0);
     const [unskilledWorkers, setUnskilledWorkers] = useState(0);
-    const [semiSkilledWorkers, setSemiSkilledWorkers] = useState(0);
-    const [areaProgress, setAreaProgress] = useState([]);
-const [areaProgressLoading, setAreaProgressLoading] = useState(false);
-const [areaDate, setAreaDate] = useState(
-    new Date().toISOString().split("T")[0]
-);
-const [areaValue, setAreaValue] = useState({});
-const [areaRemark, setAreaRemark] = useState({});
-    const [showRemark, setShowRemark] = useState(false);
-const [remark, setRemark] = useState("");
-const [materials, setMaterials] = useState([]);
-const [selectedMaterials, setSelectedMaterials] = useState([]);
-const [materialsLoading, setMaterialsLoading] = useState(false);
 
-   useEffect(() => {
-    if (workOrderId) {
-        fetchWorkOrder(workOrderId);
-    } else {
-        fetchPendingWorkOrders();
-        fetchApprovedWorkOrders();
-    }
-}, [workOrderId]);
+    /* =====================================================
+       LOAD WORK ORDERS
+    ===================================================== */
+
+    useEffect(() => {
+        if (workOrderId) {
+            fetchWorkOrder(workOrderId);
+        } else {
+            fetchPendingWorkOrders();
+        }
+    }, [workOrderId]);
+
+    /* =====================================================
+       LOAD PENDING WORK ORDERS
+    ===================================================== */
+
     const fetchPendingWorkOrders = async () => {
         try {
             setLoading(true);
             setError("");
 
-            let response = await fetch(
+            const response = await fetch(
                 `${API_BASE}/site-engineer/pending-work-orders`
             );
 
-            let data = await response.json();
+            const data = await response.json();
 
-            if (response.status === 404) {
-                response = await fetch(`${API_BASE}/generated-work-orders`);
-                data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(
-                        data.detail || "Failed to load work orders."
-                    );
-                }
-
-                data = Array.isArray(data)
-                    ? data.filter((order) =>
-                        String(order.status || "").toLowerCase() ===
-                        "pending approval"
-                    )
-                    : [];
-            } else if (!response.ok) {
+            if (!response.ok) {
                 throw new Error(
                     data.detail || "Failed to load pending work orders."
                 );
             }
 
-            setWorkOrders(Array.isArray(data) ? data : []);
+            setWorkOrders(data);
         } catch (err) {
             console.error(err);
             setError(err.message || "Failed to load work orders.");
@@ -123,43 +90,9 @@ const [materialsLoading, setMaterialsLoading] = useState(false);
         }
     };
 
-    const fetchApprovedWorkOrders = async () => {
-    try {
-        let response = await fetch(
-            `${API_BASE}/site-engineer/approved-work-orders`
-        );
-
-        let data = await response.json();
-
-        if (response.status === 404) {
-            response = await fetch(`${API_BASE}/generated-work-orders`);
-            data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.detail || "Failed to load approved work orders."
-                );
-            }
-
-            data = Array.isArray(data)
-                ? data.filter((order) =>
-                    String(order.status || "").toLowerCase() === "approved"
-                )
-                : [];
-        } else if (!response.ok) {
-            throw new Error(
-                data.detail || "Failed to load approved work orders."
-            );
-        }
-
-        setApprovedWorkOrders(Array.isArray(data) ? data : []);
-    } catch (err) {
-        console.error(err);
-        setError(
-            err.message || "Failed to load approved work orders."
-        );
-    }
-};
+    /* =====================================================
+       LOAD SINGLE WORK ORDER
+    ===================================================== */
 
     const fetchWorkOrder = async (id) => {
         try {
@@ -187,6 +120,7 @@ const [materialsLoading, setMaterialsLoading] = useState(false);
                 materials: loadedMaterials,
             });
 
+            /* Load existing allocated materials into the editable list. */
             setSelectedMaterials(
                 loadedMaterials.map((material) => ({
                     id: material.material_id ?? material.id,
@@ -199,6 +133,7 @@ const [materialsLoading, setMaterialsLoading] = useState(false);
                 }))
             );
 
+            /* Use these if the backend already returns worker counts. */
             setSkilledWorkers(
                 Number(
                     header.skilled_workers ??
@@ -214,8 +149,6 @@ const [materialsLoading, setMaterialsLoading] = useState(false);
                         0
                 ) || 0
             );
-
-fetchAreaProgress(id);
         } catch (err) {
             console.error(err);
             setError(err.message || "Failed to load work order.");
@@ -224,190 +157,9 @@ fetchAreaProgress(id);
         }
     };
 
-const fetchAreaProgress = async (id) => {
-    try {
-        setAreaProgressLoading(true);
-
-        const response = await fetch(
-            `${API_BASE}/work-orders/${id}/area-progress`
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                data.detail || "Failed to load area progress."
-            );
-        }
-
-        setAreaProgress(Array.isArray(data) ? data : []);
-    } catch (err) {
-        console.error("LOAD AREA PROGRESS ERROR:", err);
-
-        setError((previous) =>
-            previous ||
-            err.message ||
-            "Failed to load area progress."
-        );
-    } finally {
-        setAreaProgressLoading(false);
-    }
-};
-
-const handleAreaValueChange = (itemId, value) => {
-    if (value === "") {
-        setAreaValue((previous) => ({
-            ...previous,
-            [itemId]: "",
-        }));
-        return;
-    }
-
-    const numberValue = Number(value);
-
-    if (Number.isNaN(numberValue) || numberValue < 0) {
-        return;
-    }
-
-    setAreaValue((previous) => ({
-        ...previous,
-        [itemId]: value,
-    }));
-};
-
-const handleAreaRemarkChange = (itemId, value) => {
-    setAreaRemark((previous) => ({
-        ...previous,
-        [itemId]: value,
-    }));
-};
-
-const getAreaProgressForItem = (itemId) => {
-    return areaProgress.filter(
-        (entry) =>
-            Number(entry.generated_work_order_item_id) ===
-            Number(itemId)
-    );
-};
-
-const getTotalAreaCovered = (itemId) => {
-    return getAreaProgressForItem(itemId).reduce(
-        (total, entry) =>
-            total + Number(entry.area_covered || 0),
-        0
-    );
-};
-
-const saveAreaProgress = async (item) => {
-    const rawValue = areaValue[item.id];
-
-    if (
-        rawValue === undefined ||
-        rawValue === "" ||
-        Number(rawValue) <= 0
-    ) {
-        setError("Please enter today's Area Covered.");
-        return;
-    }
-
-    const dailyArea = Number(rawValue);
-    const totalArea = Number(item.quantity || 0);
-    const alreadyCovered = getTotalAreaCovered(item.id);
-    const remainingArea = totalArea - alreadyCovered;
-
-    if (dailyArea > remainingArea) {
-        setError(
-            `Area Covered cannot exceed the remaining area. Remaining area for BOQ ${item.sl_no || "-"} is ${remainingArea.toLocaleString(
-                "en-IN",
-                {
-                    maximumFractionDigits: 2,
-                }
-            )} ${item.unit || ""}.`
-        );
-        return;
-    }
-
-    try {
-        setError("");
-
-        const response = await fetch(
-            `${API_BASE}/work-orders/${selectedWorkOrder.id}/area-progress`,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    generated_work_order_item_id: item.id,
-                    entry_date: areaDate,
-                    area_covered: dailyArea,
-                    remarks: areaRemark[item.id] || "",
-                }),
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                data.detail || "Failed to save area progress."
-            );
-        }
-
-        await fetchAreaProgress(selectedWorkOrder.id);
-
-        setAreaValue((previous) => ({
-            ...previous,
-            [item.id]: "",
-        }));
-
-        setAreaRemark((previous) => ({
-            ...previous,
-            [item.id]: "",
-        }));
-
-        alert("Daily area progress added successfully.");
-    } catch (err) {
-        console.error("SAVE AREA PROGRESS ERROR:", err);
-
-        setError(
-            err.message || "Failed to save area progress."
-        );
-    }
-};
-
-const deleteAreaProgress = async (entryId) => {
-    if (!window.confirm("Delete this area progress entry?")) {
-        return;
-    }
-
-    try {
-        setError("");
-
-        const response = await fetch(
-            `${API_BASE}/work-orders/area-progress/${entryId}`,
-            {
-                method: "DELETE",
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                data.detail || "Failed to delete area progress."
-            );
-        }
-
-        await fetchAreaProgress(selectedWorkOrder.id);
-    } catch (err) {
-        console.error("DELETE AREA PROGRESS ERROR:", err);
-
-        setError(
-            err.message || "Failed to delete area progress."
-        );
-    }
-};
+    /* =====================================================
+       LOAD MATERIAL MASTER LIST
+    ===================================================== */
 
     useEffect(() => {
         const loadMaterials = async () => {
@@ -418,12 +170,12 @@ const deleteAreaProgress = async (entryId) => {
                 const data = await response.json();
 
                 if (!response.ok) {
-
-                    setMaterials([]);
-                    return;
+                    throw new Error(
+                        data.detail || "Failed to load materials."
+                    );
                 }
 
-                setMaterials(Array.isArray(data) ? data : []);
+                setMaterials(data);
             } catch (err) {
                 console.error("LOAD MATERIALS ERROR:", err);
                 setError((previous) =>
@@ -438,6 +190,10 @@ const deleteAreaProgress = async (entryId) => {
 
         loadMaterials();
     }, []);
+
+    /* =====================================================
+       MATERIAL MANAGEMENT
+    ===================================================== */
 
     const addMaterial = (event) => {
         const materialId = Number(event.target.value);
@@ -534,6 +290,16 @@ const deleteAreaProgress = async (entryId) => {
         );
     };
 
+    const removeMaterial = (id) => {
+        setSelectedMaterials((previous) =>
+            previous.filter((material) => Number(material.id) !== Number(id))
+        );
+    };
+
+    /* =====================================================
+       WORKER MANAGEMENT
+    ===================================================== */
+
     const increaseSkilledWorkers = () => {
         setSkilledWorkers((previous) => previous + 1);
     };
@@ -549,83 +315,95 @@ const deleteAreaProgress = async (entryId) => {
     const decreaseUnskilledWorkers = () => {
         setUnskilledWorkers((previous) => Math.max(0, previous - 1));
     };
-    const increaseSemiSkilledWorkers = () => {
-        setSemiSkilledWorkers((previous) => previous + 1);
-    };
-    const decreaseSemiSkilledWorkers = () => {
-        setSemiSkilledWorkers((previous) => Math.max(0, previous - 1));
-    };
 
-    const handleApprove = async () => {
-    if (!selectedWorkOrder) {
-        return;
-    }
+    /* =====================================================
+       SAVE ENGINEER MATERIAL ALLOCATION
+       Allocations are independent of BOQ and inventory stock.
+    ===================================================== */
 
-    try {
-        setError("");
-
-        const response = await fetch(
-            `${API_BASE}/site-engineer/work-orders/${selectedWorkOrder.id}/approve`,
-            {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    skilled_workers: skilledWorkers,
-                    unskilled_workers: unskilledWorkers,
-                    semi_skilled_workers: semiSkilledWorkers,
-                    remark: remark.trim(),
-
-                    materials: selectedMaterials
-                        .filter(
-                            (material) =>
-                                Number(material.quantity) > 0
-                        )
-                        .map((material) => ({
-                            material_id: material.id,
-                            quantity: Number(material.quantity),
-                        })),
-                }),
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                data.detail ||
-                "Failed to approve work order."
-            );
+    const saveMaterialAllocations = async () => {
+        if (!selectedWorkOrder) {
+            throw new Error("Open a work order before allocating materials.");
         }
 
-        alert(
-    data.message ||
-    "Work Order approved successfully."
-);
+        const payload = {
+            materials: selectedMaterials
+                .filter((material) => Number(material.quantity) > 0)
+                .map((material) => ({
+                    material_id: Number(material.id),
+                    quantity: Number(material.quantity),
+                })),
+        };
 
-await fetchWorkOrder(selectedWorkOrder.id);
-
-    } catch (err) {
-        console.error(err);
-
-        setError(
-            err.message ||
-            "Failed to approve work order."
+        const response = await fetch(
+            `${API_BASE}/site-engineer/work-orders/${selectedWorkOrder.id}/materials`,
+            {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            }
         );
-    }
-};
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || "Could not save material allocations.");
+        }
+        return data;
+    };
 
-    const handleDownloadExcel = () => {
-    if (!selectedWorkOrder) {
-        return;
-    }
+    const handleSaveMaterialAllocations = async () => {
+        try {
+            setError("");
+            const result = await saveMaterialAllocations();
+            alert(result.message || "Material allocations saved.");
+            if (selectedWorkOrder) {
+                await fetchWorkOrder(selectedWorkOrder.id);
+            }
+        } catch (err) {
+            setError(err.message || "Could not save material allocations.");
+        }
+    };
 
-    window.open(
-        `${API_BASE}/work-records/${selectedWorkOrder.project_id}/download`,
-        "_blank"
-    );
-};
+    /* =====================================================
+       APPROVE WORK ORDER
+    ===================================================== */
+
+    const handleApprove = async () => {
+        if (!selectedWorkOrder) {
+            return;
+        }
+
+        try {
+            setError("");
+
+            // Persist the engineer's current allocation before approving.
+            await saveMaterialAllocations();
+
+            const response = await fetch(
+                `${API_BASE}/site-engineer/work-orders/${selectedWorkOrder.id}/approve`,
+                {
+                    method: "PUT",
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.detail || "Failed to approve work order."
+                );
+            }
+
+            alert(data.message || "Work Order approved successfully.");
+            navigate("/engineer/work-orders");
+        } catch (err) {
+            console.error(err);
+            setError(err.message || "Failed to approve work order.");
+        }
+    };
+
+    /* =====================================================
+       REJECT WORK ORDER
+    ===================================================== */
 
     const handleReject = async () => {
         if (!selectedWorkOrder) {
@@ -669,6 +447,10 @@ await fetchWorkOrder(selectedWorkOrder.id);
         }
     };
 
+    /* =====================================================
+       MATERIAL CONSUMPTION
+    ===================================================== */
+
     const openMaterialConsumption = () => {
         if (!selectedWorkOrder) {
             return;
@@ -678,6 +460,10 @@ await fetchWorkOrder(selectedWorkOrder.id);
             `/work-orders/${selectedWorkOrder.project_id}/${selectedWorkOrder.id}/material`
         );
     };
+
+    /* =====================================================
+       DELETE WORK ORDER
+    ===================================================== */
 
     const handleDeleteWorkOrder = async (id) => {
         const confirmed = window.confirm(
@@ -715,6 +501,10 @@ await fetchWorkOrder(selectedWorkOrder.id);
         }
     };
 
+    /* =====================================================
+       LOADING
+    ===================================================== */
+
     if (loading) {
         return (
             <div
@@ -729,6 +519,10 @@ await fetchWorkOrder(selectedWorkOrder.id);
             </div>
         );
     }
+
+    /* =====================================================
+       ERROR
+    ===================================================== */
 
     if (error) {
         return (
@@ -777,6 +571,10 @@ await fetchWorkOrder(selectedWorkOrder.id);
         );
     }
 
+    /* =====================================================
+       SINGLE WORK ORDER VIEW
+    ===================================================== */
+
     if (workOrderId && selectedWorkOrder) {
         return (
             <div
@@ -794,7 +592,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                         margin: "0 auto",
                     }}
                 >
-
+                    {/* BACK BUTTON */}
                     <button
                         type="button"
                         onClick={() => navigate("/engineer/work-orders")}
@@ -810,6 +608,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                         ← Back to Work Orders
                     </button>
 
+                    {/* MAIN CARD */}
                     <div
                         style={{
                             background: "white",
@@ -820,7 +619,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                             boxSizing: "border-box",
                         }}
                     >
-
+                        {/* HEADER */}
                         <div
                             style={{
                                 display: "flex",
@@ -852,8 +651,8 @@ await fetchWorkOrder(selectedWorkOrder.id);
                             <span
                                 style={{
                                     padding: "8px 15px",
-                                    background: selectedWorkOrder.status === "Approved" ? "#dcfce7" : "#fef3c7",
-                                    color: selectedWorkOrder.status === "Approved" ? "#166534" : "#92400e",
+                                    background: "#fef3c7",
+                                    color: "#92400e",
                                     borderRadius: "20px",
                                     fontWeight: 600,
                                 }}
@@ -870,13 +669,14 @@ await fetchWorkOrder(selectedWorkOrder.id);
                             }}
                         />
 
+                        {/* WORK ORDER DETAILS */}
                         <h2>Work Order Details</h2>
 
                         <div
                             style={{
                                 display: "grid",
                                 gridTemplateColumns:
-                                    "repeat(3, minmax(0, 1fr))",
+                                    "repeat(4, minmax(0, 1fr))",
                                 gap: "25px",
                                 marginTop: "20px",
                             }}
@@ -910,10 +710,18 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                 </p>
                             </div>
 
+                            <div>
+                                <strong>Negotiated Rate</strong>
+                                <p>
+                                    ₹
+                                    {Number(
+                                        selectedWorkOrder.rate || 0
+                                    ).toLocaleString("en-IN")}
+                                </p>
+                            </div>
                         </div>
 
-                        {selectedWorkOrder.status !== "Approved" && (<>
-
+                        {/* BOQ ITEMS */}
                         <div
                             style={{
                                 marginTop: "35px",
@@ -936,7 +744,6 @@ await fetchWorkOrder(selectedWorkOrder.id);
                             <table
                                 style={{
                                     width: "100%",
-                                    minWidth: "850px",
                                     borderCollapse: "collapse",
                                     border: "1px solid #cbd5e1",
                                     tableLayout: "fixed",
@@ -956,7 +763,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                         <th
                                             style={{
                                                 ...thStyle,
-                                                width: "40%",
+                                                width: "52%",
                                             }}
                                         >
                                             Description
@@ -964,7 +771,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                         <th
                                             style={{
                                                 ...thStyle,
-                                                width: "8%",
+                                                width: "10%",
                                                 textAlign: "center",
                                             }}
                                         >
@@ -973,18 +780,20 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                         <th
                                             style={{
                                                 ...thStyle,
-                                                width: "12%",
+                                                width: "15%",
                                                 textAlign: "center",
                                             }}
                                         >
                                             Quantity
                                         </th>
-
-                                        <th style={{ ...thStyle, width: "16%", textAlign: "center", whiteSpace: "normal", lineHeight: 1.4, overflowWrap: "anywhere" }}>
-                                            Negotiated Rate
-                                        </th>
-                                        <th style={{ ...thStyle, width: "16%", textAlign: "center", whiteSpace: "normal", lineHeight: 1.4 }}>
-                                            Approved Rate
+                                        <th
+                                            style={{
+                                                ...thStyle,
+                                                width: "15%",
+                                                textAlign: "center",
+                                            }}
+                                        >
+                                            BOQ Rate
                                         </th>
                                     </tr>
                                 </thead>
@@ -993,7 +802,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                     {selectedWorkOrder.items?.length === 0 ? (
                                         <tr>
                                             <td
-                                                colSpan={6}
+                                                colSpan={5}
                                                 style={{
                                                     ...tdStyle,
                                                     textAlign: "center",
@@ -1057,11 +866,21 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                                         )}
                                                     </td>
 
-                                                    <td style={{ ...tdStyle, textAlign: "right" }}>
-                                                        ₹{Number(item.negotiable_rate ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
-                                                    </td>
-                                                    <td style={{ ...tdStyle, textAlign: "right" }}>
-                                                        ₹{Number(item.approved_rate ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                                                    <td
+                                                        style={{
+                                                            ...tdStyle,
+                                                            textAlign: "center",
+                                                        }}
+                                                    >
+                                                        ₹
+                                                        {Number(
+                                                            item.boq_rate || 0
+                                                        ).toLocaleString(
+                                                            "en-IN",
+                                                            {
+                                                                maximumFractionDigits: 2,
+                                                            }
+                                                        )}
                                                     </td>
                                                 </tr>
                                             )
@@ -1070,531 +889,8 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                 </tbody>
                             </table>
                         </div>
-                        </>)}
-                        {selectedWorkOrder.status === "Approved" && (<>
 
-                        <div
-                            style={{
-                                marginTop: "20px",
-                                display: "flex",
-                                justifyContent: "flex-start",
-                            }}
-                        >
-                            <button
-                                type="button"
-                                onClick={openMaterialConsumption}
-                                style={{
-                                    padding: "13px 24px",
-                                    background: "#f59e0b",
-                                    color: "#ffffff",
-                                    border: "none",
-                                    borderRadius: "8px",
-                                    cursor: "pointer",
-                                    fontSize: "16px",
-                                    fontWeight: 600,
-                                }}
-                            >
-                                📦 Material Consumption →
-                            </button>
-                        </div>
-                        </>)}
-
-                        {selectedWorkOrder?.status === "Approved" && (
-<div
-    style={{
-        marginTop: "30px",
-        padding: "20px",
-        border: "1px solid #ddd",
-        borderRadius: "10px",
-        background: "#fff",
-    }}
->
-    <h2
-        style={{
-            marginTop: 0,
-            marginBottom: "8px",
-        }}
-    >
-        Area Covered
-    </h2>
-
-    <p
-        style={{
-            marginTop: 0,
-            marginBottom: "20px",
-            color: "#64748b",
-        }}
-    >
-        Enter the area completed on a daily basis for each BOQ item.
-    </p>
-
-    <div
-        style={{
-            marginBottom: "25px",
-            maxWidth: "300px",
-        }}
-    >
-        <label
-            style={{
-                display: "block",
-                fontWeight: 600,
-                marginBottom: "8px",
-            }}
-        >
-            Date
-        </label>
-
-        <input
-            type="date"
-            value={areaDate}
-            onChange={(event) =>
-                setAreaDate(event.target.value)
-            }
-            style={{
-                width: "100%",
-                padding: "11px",
-                border: "1px solid #cbd5e1",
-                borderRadius: "6px",
-                fontSize: "15px",
-                boxSizing: "border-box",
-            }}
-        />
-    </div>
-
-    {areaProgressLoading ? (
-        <p>Loading area progress...</p>
-    ) : (
-        selectedWorkOrder.items.map((item, index) => {
-            const totalArea = Number(item.quantity || 0);
-
-            const totalCovered = getTotalAreaCovered(
-                item.id
-            );
-
-            const remainingArea = Math.max(
-                0,
-                totalArea - totalCovered
-            );
-
-            const itemHistory =
-                getAreaProgressForItem(item.id);
-
-            return (
-                <div
-                    key={item.id || index}
-                    style={{
-                        border: "1px solid #e2e8f0",
-                        borderRadius: "10px",
-                        padding: "20px",
-                        marginBottom: "20px",
-                        background: "#f8fafc",
-                    }}
-                >
-
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns:
-                                "1fr 2fr 1fr 1fr 1fr",
-                            gap: "15px",
-                            marginBottom: "20px",
-                        }}
-                    >
-                        <div>
-                            <strong>BOQ No.</strong>
-                            <p style={{ margin: "6px 0 0" }}>
-                                {item.sl_no || "-"}
-                            </p>
-                        </div>
-
-                        <div>
-                            <strong>Type of Work</strong>
-                            <p style={{ margin: "6px 0 0" }}>
-                                {item.description || "-"}
-                            </p>
-                        </div>
-
-                        <div>
-                            <strong>Unit</strong>
-                            <p style={{ margin: "6px 0 0" }}>
-                                {item.unit || "-"}
-                            </p>
-                        </div>
-
-                        <div>
-                            <strong>Total Area</strong>
-                            <p
-                                style={{
-                                    margin: "6px 0 0",
-                                    fontWeight: 600,
-                                }}
-                            >
-                                {totalArea.toLocaleString(
-                                    "en-IN",
-                                    {
-                                        maximumFractionDigits: 2,
-                                    }
-                                )}{" "}
-                                {item.unit || ""}
-                            </p>
-                        </div>
-
-                        <div>
-                            <strong>Remaining</strong>
-                            <p
-                                style={{
-                                    margin: "6px 0 0",
-                                    fontWeight: 600,
-                                }}
-                            >
-                                {remainingArea.toLocaleString(
-                                    "en-IN",
-                                    {
-                                        maximumFractionDigits: 2,
-                                    }
-                                )}{" "}
-                                {item.unit || ""}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns:
-                                "1fr 2fr auto",
-                            gap: "15px",
-                            alignItems: "end",
-                        }}
-                    >
-                        <div>
-                            <label
-                                style={{
-                                    display: "block",
-                                    fontWeight: 600,
-                                    marginBottom: "8px",
-                                }}
-                            >
-                                Area Covered Today
-                            </label>
-
-                            <input
-                                type="number"
-                                min="0"
-                                max={remainingArea}
-                                step="0.01"
-                                value={
-                                    areaValue[item.id] ?? ""
-                                }
-                                onChange={(event) =>
-                                    handleAreaValueChange(
-                                        item.id,
-                                        event.target.value
-                                    )
-                                }
-                                disabled={
-                                    remainingArea <= 0
-                                }
-                                placeholder="Enter area"
-                                style={{
-                                    width: "100%",
-                                    padding: "11px",
-                                    border: "1px solid #cbd5e1",
-                                    borderRadius: "6px",
-                                    fontSize: "15px",
-                                    boxSizing: "border-box",
-                                }}
-                            />
-                        </div>
-
-                        <div>
-                            <label
-                                style={{
-                                    display: "block",
-                                    fontWeight: 600,
-                                    marginBottom: "8px",
-                                }}
-                            >
-                                Remark
-                            </label>
-
-                            <input
-                                type="text"
-                                value={
-                                    areaRemark[item.id] ?? ""
-                                }
-                                onChange={(event) =>
-                                    handleAreaRemarkChange(
-                                        item.id,
-                                        event.target.value
-                                    )
-                                }
-                                placeholder="Optional remark"
-                                style={{
-                                    width: "100%",
-                                    padding: "11px",
-                                    border: "1px solid #cbd5e1",
-                                    borderRadius: "6px",
-                                    fontSize: "15px",
-                                    boxSizing: "border-box",
-                                }}
-                            />
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={() =>
-                                saveAreaProgress(item)
-                            }
-                            disabled={remainingArea <= 0}
-                            style={{
-                                padding: "11px 20px",
-                                background:
-                                    remainingArea <= 0
-                                        ? "#94a3b8"
-                                        : "#2563eb",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "6px",
-                                cursor:
-                                    remainingArea <= 0
-                                        ? "not-allowed"
-                                        : "pointer",
-                                fontWeight: 600,
-                                whiteSpace: "nowrap",
-                            }}
-                        >
-                            {remainingArea <= 0
-                                ? "Completed"
-                                : "Add Entry"}
-                        </button>
-                    </div>
-
-                    <div
-                        style={{
-                            display: "flex",
-                            gap: "30px",
-                            marginTop: "20px",
-                            padding: "15px",
-                            background: "#ffffff",
-                            borderRadius: "8px",
-                            border: "1px solid #e2e8f0",
-                        }}
-                    >
-                        <div>
-                            <strong>Total Area:</strong>{" "}
-                            {totalArea.toLocaleString(
-                                "en-IN",
-                                {
-                                    maximumFractionDigits: 2,
-                                }
-                            )}{" "}
-                            {item.unit || ""}
-                        </div>
-
-                        <div>
-                            <strong>Total Covered:</strong>{" "}
-                            {totalCovered.toLocaleString(
-                                "en-IN",
-                                {
-                                    maximumFractionDigits: 2,
-                                }
-                            )}{" "}
-                            {item.unit || ""}
-                        </div>
-
-                        <div>
-                            <strong>Remaining:</strong>{" "}
-                            {remainingArea.toLocaleString(
-                                "en-IN",
-                                {
-                                    maximumFractionDigits: 2,
-                                }
-                            )}{" "}
-                            {item.unit || ""}
-                        </div>
-                    </div>
-
-                    {itemHistory.length > 0 && (
-                        <div
-                            style={{
-                                marginTop: "20px",
-                            }}
-                        >
-                            <h3
-                                style={{
-                                    marginBottom: "12px",
-                                }}
-                            >
-                                Daily History
-                            </h3>
-
-                            <div
-                                style={{
-                                    overflowX: "auto",
-                                }}
-                            >
-                                <table
-                                    style={{
-                                        width: "100%",
-                                        borderCollapse:
-                                            "collapse",
-                                        background:
-                                            "#ffffff",
-                                    }}
-                                >
-                                    <thead>
-                                        <tr>
-                                            <th
-                                                style={
-                                                    thStyle
-                                                }
-                                            >
-                                                Date
-                                            </th>
-
-                                            <th
-                                                style={{
-                                                    ...thStyle,
-                                                    textAlign: "center",
-                                                }}
-                                            >
-                                                Time
-                                            </th>
-
-                                            <th
-                                                style={{
-                                                    ...thStyle,
-                                                    textAlign: "center",
-                                                }}
-                                            >
-                                                Area Covered
-                                            </th>
-
-                                            <th
-                                                style={thStyle}
-                                            >
-                                                Remark
-                                            </th>
-
-                                            <th
-                                                style={{
-                                                    ...thStyle,
-                                                    width: "100px",
-                                                    textAlign:
-                                                        "center",
-                                                }}
-                                            >
-                                                Action
-                                            </th>
-                                        </tr>
-                                    </thead>
-
-                                    <tbody>
-                                        {itemHistory.map(
-                                            (entry) => (
-                                                <tr
-                                                    key={
-                                                        entry.id
-                                                    }
-                                                >
-                                                    <td
-                                                        style={
-                                                            tdStyle
-                                                        }
-                                                    >
-                                                        {
-                                                            entry.entry_date
-                                                        }
-                                                    </td>
-
-                                                    <td
-                                                        style={{
-                                                            ...tdStyle,
-                                                            textAlign: "center",
-                                                            whiteSpace: "nowrap",
-                                                        }}
-                                                    >
-                                                        {formatEntryTime(entry.created_at)}
-                                                    </td>
-
-                                                    <td
-                                                        style={{
-                                                            ...tdStyle,
-                                                            textAlign:
-                                                                "center",
-                                                        }}
-                                                    >
-                                                        {Number(
-                                                            entry.area_covered ||
-                                                                0
-                                                        ).toLocaleString(
-                                                            "en-IN",
-                                                            {
-                                                                maximumFractionDigits: 2,
-                                                            }
-                                                        )}{" "}
-                                                        {item.unit ||
-                                                            ""}
-                                                    </td>
-
-                                                    <td
-                                                        style={
-                                                            tdStyle
-                                                        }
-                                                    >
-                                                        {
-                                                            entry.remarks ||
-                                                                "-"
-                                                        }
-                                                    </td>
-
-                                                    <td
-                                                        style={{
-                                                            ...tdStyle,
-                                                            textAlign:
-                                                                "center",
-                                                        }}
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                deleteAreaProgress(
-                                                                    entry.id
-                                                                )
-                                                            }
-                                                            style={{
-                                                                padding:
-                                                                    "7px 12px",
-                                                                background:
-                                                                    "#dc2626",
-                                                                color: "white",
-                                                                border: "none",
-                                                                borderRadius:
-                                                                    "5px",
-                                                                cursor: "pointer",
-                                                            }}
-                                                        >
-                                                            Delete
-                                                        </button>
-                                                    </td>
-                                                </tr>
-                                            )
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    )}
-                </div>
-            );
-        })
-    )}
-</div>
-                        )}
-
-                        {selectedWorkOrder.status !== "Approved" && (<>
-
+                        {/* MATERIALS REQUIRED */}
                         <div
                             style={{
                                 marginTop: "30px",
@@ -1607,11 +903,14 @@ await fetchWorkOrder(selectedWorkOrder.id);
                             <h2
                                 style={{
                                     marginTop: 0,
-                                    marginBottom: "20px",
+                                    marginBottom: "12px",
                                 }}
                             >
-                                Materials Required
+                                Manual Material Allocation
                             </h2>
+                            <p style={{ color: "#475569", marginTop: 0, marginBottom: "18px" }}>
+                                Assign materials and quantities here, independently of the BOQ. Allocation is not limited by inventory stock, and allocating materials does not reduce the inventory quantity.
+                            </p>
 
                             <select
                                 defaultValue=""
@@ -1663,6 +962,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                         <tr>
                                             <th style={thStyle}>Material</th>
                                             <th style={thStyle}>Quantity</th>
+                                            <th style={thStyle}>Unit</th>
                                             <th style={thStyle}>Action</th>
                                         </tr>
                                     </thead>
@@ -1702,7 +1002,9 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                                     />
                                                 </td>
 
-
+                                                <td style={tdStyle}>
+                                                    {material.unit}
+                                                </td>
 
                                                 <td
                                                     style={{
@@ -1741,6 +1043,21 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                                     >
                                                         −
                                                     </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removeMaterial(material.id)}
+                                                        style={{
+                                                            marginLeft: "8px",
+                                                            padding: "8px 10px",
+                                                            border: "1px solid #ef4444",
+                                                            borderRadius: "5px",
+                                                            background: "#fff",
+                                                            color: "#b91c1c",
+                                                            cursor: "pointer",
+                                                        }}
+                                                    >
+                                                        Remove
+                                                    </button>
                                                 </td>
                                             </tr>
                                         ))}
@@ -1749,10 +1066,25 @@ await fetchWorkOrder(selectedWorkOrder.id);
                             )}
                         </div>
 
-                        </>)}
+                        <div style={{ marginTop: "16px", display: "flex", justifyContent: "flex-end" }}>
+                            <button
+                                type="button"
+                                onClick={handleSaveMaterialAllocations}
+                                style={{
+                                    padding: "12px 20px",
+                                    background: "#2563eb",
+                                    color: "white",
+                                    border: "none",
+                                    borderRadius: "7px",
+                                    fontWeight: 600,
+                                    cursor: "pointer",
+                                }}
+                            >
+                                Save Material Allocation
+                            </button>
+                        </div>
 
-                        {selectedWorkOrder.status !== "Approved" && (<>
-
+                        {/* WORKERS */}
                         <div
                             style={{
                                 marginTop: "35px",
@@ -1771,6 +1103,7 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                 Workers
                             </h2>
 
+                            {/* SKILLED */}
                             <div
                                 style={{
                                     display: "flex",
@@ -1833,12 +1166,12 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                 </div>
                             </div>
 
+                            {/* UNSKILLED */}
                             <div
                                 style={{
                                     display: "flex",
                                     alignItems: "center",
                                     justifyContent: "space-between",
-                                    marginBottom: "20px",
                                     padding: "15px 20px",
                                     border: "1px solid #ddd",
                                     borderRadius: "8px",
@@ -1894,74 +1227,35 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                     </button>
                                 </div>
                             </div>
+                        </div>
 
-                            <div
+                        {/* MATERIAL CONSUMPTION */}
+                        <div
+                            style={{
+                                marginTop: "20px",
+                                display: "flex",
+                                justifyContent: "flex-start",
+                            }}
+                        >
+                            <button
+                                type="button"
+                                onClick={openMaterialConsumption}
                                 style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "space-between",
-                                    padding: "15px 20px",
-                                    border: "1px solid #ddd",
+                                    padding: "13px 24px",
+                                    background: "#f59e0b",
+                                    color: "#ffffff",
+                                    border: "none",
                                     borderRadius: "8px",
-                                    marginBottom: "15px",
+                                    cursor: "pointer",
+                                    fontSize: "16px",
+                                    fontWeight: 600,
                                 }}
                             >
-                                <span
-                                    style={{
-                                        fontSize: "18px",
-                                        fontWeight: 600,
-                                    }}
-                                >
-                                    Semi Skilled Workers
-                                </span>
+                                📦 Material Consumption →
+                            </button>
+                        </div>
 
-                                <div
-                                    style={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                        gap: "10px",
-                                    }}
-                                >
-                                    <span
-                                        style={{
-                                            minWidth: "50px",
-                                            textAlign: "center",
-                                            fontSize: "20px",
-                                            fontWeight: 600,
-                                        }}
-                                    >
-                                        {semiSkilledWorkers}
-                                    </span>
-
-                                    <button
-                                        type="button"
-                                        onClick={increaseSemiSkilledWorkers}
-                                        style={{
-                                            ...actionButtonStyle,
-                                            background: "#16a34a",
-                                        }}
-                                    >
-                                        +
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={decreaseSemiSkilledWorkers}
-                                        style={{
-                                            ...actionButtonStyle,
-                                            background: "#dc2626",
-                                        }}
-                                    >
-                                        −
-                                    </button>
-                                </div>
-                            </div>
-                              </div>
-
-                        </>)}
-
-                        {selectedWorkOrder.status !== "Approved" && (<>
-
+                        {/* APPROVAL / REJECTION */}
                         <div
                             style={{
                                 marginTop: "40px",
@@ -2012,64 +1306,33 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                         type="button"
                                         onClick={handleApprove}
                                         style={{
-    padding: "14px 30px",
-    background: "#16a34a",
-    color: "white",
-    border: "none",
-    borderRadius: "6px",
-    cursor: "pointer",
-    fontWeight: 600,
-    fontSize: "16px",
-    height: "64px",
-}}
+                                            padding: "12px 25px",
+                                            background: "#16a34a",
+                                            color: "white",
+                                            border: "none",
+                                            borderRadius: "6px",
+                                            cursor: "pointer",
+                                            fontWeight: 600,
+                                        }}
                                     >
                                         Approve Work Order
                                     </button>
 
-<div>
-    <button
-        type="button"
-        onClick={() => setShowRemark(!showRemark)}
-        style={{
-    padding: "14px 30px",
-    background: "#16a34a",
-    color: "white",
-    border: "none",
-    borderRadius: "6px",
-    cursor: "pointer",
-    fontWeight: 600,
-    fontSize: "16px",
-    height: "64px",
-}}
-    >
-        {showRemark ? "Hide Remark" : "Add Remark"}
-    </button>
-
-    {showRemark && (
-        <div
-            style={{
-                marginTop: "15px",
-            }}
-        >
-            <textarea
-                value={remark}
-                onChange={(e) => setRemark(e.target.value)}
-                placeholder="Enter remark..."
-                rows={5}
-                style={{
-                    width: "100%",
-                    padding: "12px",
-                    fontSize: "16px",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: "6px",
-                    resize: "vertical",
-                    boxSizing: "border-box",
-                }}
-            />
-        </div>
-    )}
-</div>
-
+                                    <button
+                                        type="button"
+                                        onClick={() => setRejecting(true)}
+                                        style={{
+                                            padding: "12px 25px",
+                                            background: "#dc2626",
+                                            color: "white",
+                                            border: "none",
+                                            borderRadius: "6px",
+                                            cursor: "pointer",
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        Reject Work Order
+                                    </button>
                                 </div>
                             ) : (
                                 <div
@@ -2115,395 +1378,206 @@ await fetchWorkOrder(selectedWorkOrder.id);
                                 </div>
                             )}
                         </div>
-                        </>)}
                     </div>
                 </div>
             </div>
         );
     }
 
-return (
-    <div
-        style={{
-            padding: "40px",
-            fontFamily: "Inter, sans-serif",
-            background: "#f8fafc",
-            minHeight: "100vh",
-            boxSizing: "border-box",
-        }}
-    >
+    /* =====================================================
+       PENDING WORK ORDER LIST
+    ===================================================== */
+
+    return (
         <div
             style={{
-                maxWidth: "1400px",
-                margin: "0 auto",
+                padding: "40px",
+                fontFamily: "Inter, sans-serif",
+                background: "#f8fafc",
+                minHeight: "100vh",
+                boxSizing: "border-box",
             }}
         >
-
-            <button
-                type="button"
-                onClick={() => navigate("/engineer")}
+            <div
                 style={{
-                    padding: "10px 18px",
-                    borderRadius: "6px",
-                    border: "1px solid #cbd5e1",
-                    background: "white",
-                    cursor: "pointer",
+                    maxWidth: "1400px",
+                    margin: "0 auto",
                 }}
             >
-                ← Dashboard
-            </button>
-
-            <h1
-                style={{
-                    marginTop: "50px",
-                    marginBottom: "20px",
-                }}
-            >
-                Pending Work Orders
-            </h1>
-
-            <p
-                style={{
-                    color: "#64748b",
-                    marginBottom: "45px",
-                }}
-            >
-                Work orders generated by office staff and waiting for
-                your approval.
-            </p>
-
-            {loading ? (
-                <div
+                <button
+                    type="button"
+                    onClick={() => navigate("/engineer")}
                     style={{
+                        padding: "10px 18px",
+                        borderRadius: "6px",
+                        border: "1px solid #cbd5e1",
                         background: "white",
-                        padding: "30px",
-                        borderRadius: "10px",
-                        border: "1px solid #e2e8f0",
+                        cursor: "pointer",
                     }}
                 >
-                    Loading work orders...
-                </div>
-            ) : workOrders.length === 0 ? (
+                    ← Dashboard
+                </button>
 
-                <div
-                    style={{
-                        background: "white",
-                        padding: "30px",
-                        borderRadius: "10px",
-                        border: "1px solid #e2e8f0",
-                        color: "#64748b",
-                    }}
-                >
-                    No work orders are pending approval.
-                </div>
+                <h1 style={{ marginTop: "25px" }}>
+                    Pending Work Orders
+                </h1>
 
-            ) : (
+                <p style={{ color: "#64748b" }}>
+                    Work orders generated by office staff and waiting for your
+                    approval.
+                </p>
 
-                <div
-                    style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "15px",
-                    }}
-                >
-
-                    {workOrders.map((workOrder) => (
-
-                        <div
-                            key={workOrder.id}
-                            style={{
-                                background: "white",
-                                padding: "25px",
-                                borderRadius: "10px",
-                                border: "1px solid #e2e8f0",
-                            }}
-                        >
-
+                {workOrders.length === 0 ? (
+                    <div
+                        style={{
+                            background: "white",
+                            padding: "30px",
+                            marginTop: "25px",
+                            borderRadius: "10px",
+                            border: "1px solid #e2e8f0",
+                        }}
+                    >
+                        No work orders are pending approval.
+                    </div>
+                ) : (
+                    <div
+                        style={{
+                            marginTop: "25px",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "15px",
+                        }}
+                    >
+                        {workOrders.map((workOrder) => (
                             <div
+                                key={workOrder.id}
                                 style={{
-                                    display: "flex",
-                                    justifyContent: "space-between",
-                                    alignItems: "center",
+                                    background: "white",
+                                    padding: "25px",
+                                    borderRadius: "10px",
+                                    border: "1px solid #e2e8f0",
                                 }}
                             >
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        justifyContent: "space-between",
+                                        alignItems: "center",
+                                    }}
+                                >
+                                    <div>
+                                        <h2 style={{ margin: 0 }}>
+                                            Work Order #{workOrder.id}
+                                        </h2>
 
-                                <div>
+                                        <p
+                                            style={{
+                                                color: "#64748b",
+                                            }}
+                                        >
+                                            Project: {workOrder.project_id}
+                                        </p>
+                                    </div>
 
-                                    <h2 style={{ margin: 0 }}>
-                                        Work Order #{workOrder.id}
-                                    </h2>
-
-                                    <p
+                                    <span
                                         style={{
-                                            color: "#64748b",
+                                            padding: "6px 12px",
+                                            background: "#fef3c7",
+                                            color: "#92400e",
+                                            borderRadius: "20px",
+                                            fontWeight: 600,
                                         }}
                                     >
-                                        Project: {workOrder.project_id}
-                                    </p>
-
+                                        {workOrder.status}
+                                    </span>
                                 </div>
 
-                                <span
+                                <div
                                     style={{
-                                        padding: "6px 12px",
-                                        background: "#fef3c7",
-                                        color: "#92400e",
-                                        borderRadius: "20px",
-                                        fontWeight: 600,
+                                        display: "grid",
+                                        gridTemplateColumns:
+                                            "repeat(4, minmax(0, 1fr))",
+                                        gap: "20px",
+                                        marginTop: "20px",
                                     }}
                                 >
-                                    {workOrder.status}
-                                </span>
+                                    <div>
+                                        <strong>Contractor</strong>
+                                        <p>
+                                            {workOrder.contractor_name || "-"}
+                                        </p>
+                                    </div>
 
-                            </div>
+                                    <div>
+                                        <strong>Start Date</strong>
+                                        <p>
+                                            {workOrder.start_date || "-"}
+                                        </p>
+                                    </div>
 
-                            <div
-                                style={{
-                                    display: "grid",
-                                    gridTemplateColumns:
-                                        "repeat(4, minmax(0, 1fr))",
-                                    gap: "20px",
-                                    marginTop: "20px",
-                                }}
-                            >
+                                    <div>
+                                        <strong>End Date</strong>
+                                        <p>
+                                            {workOrder.end_date || "-"}
+                                        </p>
+                                    </div>
 
-                                <div>
-                                    <strong>Contractor</strong>
-                                    <p>
-                                        {workOrder.contractor_name || "-"}
-                                    </p>
+                                    <div>
+                                        <strong>Rate</strong>
+                                        <p>
+                                            ₹
+                                            {Number(
+                                                workOrder.rate || 0
+                                            ).toLocaleString("en-IN")}
+                                        </p>
+                                    </div>
                                 </div>
 
-                                <div>
-                                    <strong>Start Date</strong>
-                                    <p>
-                                        {workOrder.start_date || "-"}
-                                    </p>
-                                </div>
-
-                                <div>
-                                    <strong>End Date</strong>
-                                    <p>
-                                        {workOrder.end_date || "-"}
-                                    </p>
-                                </div>
-
-                                <div>
-                                    <strong>Rate</strong>
-                                    <p>
-                                        ₹
-                                        {Number(
-                                            workOrder.rate || 0
-                                        ).toLocaleString("en-IN")}
-                                    </p>
-                                </div>
-
-                            </div>
-
-                            <div style={{ marginTop: "15px" }}>
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        navigate(
-                                            `/engineer/work-orders/${workOrder.id}`
-                                        )
-                                    }
-                                    style={{
-                                        padding: "10px 20px",
-                                        border: "none",
-                                        borderRadius: "6px",
-                                        background: "#2563eb",
-                                        color: "white",
-                                        cursor: "pointer",
-                                    }}
-                                >
-                                    Review & Approve
-                                </button>
-
-                            </div>
-
-                        </div>
-
-                    ))}
-
-                </div>
-
-            )}
-
-            <h1
-                style={{
-                    marginTop: "80px",
-                    marginBottom: "20px",
-                }}
-            >
-                Approved Work Orders
-            </h1>
-
-            <p
-                style={{
-                    color: "#64748b",
-                    marginBottom: "45px",
-                }}
-            >
-                Approved work orders available for daily progress entry.
-            </p>
-
-            {approvedWorkOrders.length === 0 ? (
-
-                <div
-                    style={{
-                        background: "white",
-                        padding: "30px",
-                        borderRadius: "10px",
-                        border: "1px solid #e2e8f0",
-                        color: "#64748b",
-                    }}
-                >
-                    No approved work orders.
-                </div>
-
-            ) : (
-
-                <div
-                    style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "15px",
-                    }}
-                >
-
-                    {approvedWorkOrders.map((workOrder) => (
-
-                        <div
-                            key={workOrder.id}
-                            style={{
-                                background: "white",
-                                padding: "25px",
-                                borderRadius: "10px",
-                                border: "1px solid #e2e8f0",
-                            }}
-                        >
-
-                            <div
-                                style={{
-                                    display: "flex",
-                                    justifyContent: "space-between",
-                                    alignItems: "center",
-                                }}
-                            >
-
-                                <div>
-
-                                    <h2 style={{ margin: 0 }}>
-                                        Work Order #{workOrder.id}
-                                    </h2>
-
-                                    <p
+                                <div style={{ marginTop: "15px" }}>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            navigate(
+                                                `/engineer/work-orders/${workOrder.id}`
+                                            )
+                                        }
                                         style={{
-                                            color: "#64748b",
+                                            padding: "10px 20px",
+                                            border: "none",
+                                            borderRadius: "6px",
+                                            background: "#2563eb",
+                                            color: "white",
+                                            cursor: "pointer",
+                                            fontWeight: 600,
                                         }}
                                     >
-                                        Project: {workOrder.project_id}
-                                    </p>
+                                        Review Work Order
+                                    </button>
 
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            handleDeleteWorkOrder(workOrder.id)
+                                        }
+                                        style={{
+                                            background: "#dc3545",
+                                            color: "#ffffff",
+                                            border: "none",
+                                            padding: "10px 18px",
+                                            borderRadius: "6px",
+                                            cursor: "pointer",
+                                            fontWeight: 600,
+                                            marginLeft: "10px",
+                                        }}
+                                    >
+                                        Delete Work Order
+                                    </button>
                                 </div>
-
-                                <span
-                                    style={{
-                                        padding: "6px 12px",
-                                        background: "#dcfce7",
-                                        color: "#166534",
-                                        borderRadius: "20px",
-                                        fontWeight: 600,
-                                    }}
-                                >
-                                    Approved
-                                </span>
-
                             </div>
-
-                            <div
-                                style={{
-                                    display: "grid",
-                                    gridTemplateColumns:
-                                        "repeat(4, minmax(0, 1fr))",
-                                    gap: "20px",
-                                    marginTop: "20px",
-                                }}
-                            >
-
-                                <div>
-                                    <strong>Contractor</strong>
-                                    <p>
-                                        {workOrder.contractor_name || "-"}
-                                    </p>
-                                </div>
-
-                                <div>
-                                    <strong>Start Date</strong>
-                                    <p>
-                                        {workOrder.start_date || "-"}
-                                    </p>
-                                </div>
-
-                                <div>
-                                    <strong>End Date</strong>
-                                    <p>
-                                        {workOrder.end_date || "-"}
-                                    </p>
-                                </div>
-
-                                <div>
-                                    <strong>Rate</strong>
-                                    <p>
-                                        ₹
-                                        {Number(
-                                            workOrder.rate || 0
-                                        ).toLocaleString("en-IN")}
-                                    </p>
-                                </div>
-
-                            </div>
-
-                            <div
-                                style={{
-                                    marginTop: "20px",
-                                    display: "flex",
-                                    gap: "10px",
-                                }}
-                            >
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        navigate(
-                                            `/engineer/work-orders/${workOrder.id}`
-                                        )
-                                    }
-                                    style={{
-                                        padding: "10px 20px",
-                                        border: "none",
-                                        borderRadius: "6px",
-                                        background: "#16a34a",
-                                        color: "white",
-                                        cursor: "pointer",
-                                    }}
-                                >
-                                    Open Work Order
-                                </button>
-
-                            </div>
-
-                        </div>
-
-                    ))}
-
-                </div>
-
-            )}
-
+                        ))}
+                    </div>
+                )}
+            </div>
         </div>
-    </div>
-);
+    );
 }
