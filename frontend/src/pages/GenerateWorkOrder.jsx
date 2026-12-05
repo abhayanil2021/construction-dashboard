@@ -91,10 +91,6 @@ export default function GenerateWorkOrder() {
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
     const [itemRates, setItemRates] = useState({});
-    const [materials, setMaterials] = useState([]);
-    const [materialQuantities, setMaterialQuantities] = useState({});
-    const [materialsLoading, setMaterialsLoading] = useState(true);
-    const [materialsError, setMaterialsError] = useState("");
     const [loading, setLoading] = useState(false);
     const [generated, setGenerated] = useState(false);
     const [modal, setModal] = useState(null);
@@ -120,47 +116,6 @@ export default function GenerateWorkOrder() {
         if (projectId) loadProjectDetails();
         return () => { active = false; };
     }, [projectId]);
-
-    // Load available stock so allocations are selected from the actual materials inventory.
-    useEffect(() => {
-        let active = true;
-
-        const loadMaterials = async () => {
-            setMaterialsLoading(true);
-            setMaterialsError("");
-
-            try {
-                const response = await fetch(`${API_BASE}/materials`);
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.detail || "Could not load materials inventory.");
-                }
-
-                if (active) {
-                    setMaterials(Array.isArray(data) ? data : []);
-                }
-            } catch (error) {
-                console.error("Materials loading error:", error);
-                if (active) {
-                    setMaterials([]);
-                    setMaterialsError(error.message || "Could not load materials inventory.");
-                }
-            } finally {
-                if (active) setMaterialsLoading(false);
-            }
-        };
-
-        loadMaterials();
-        return () => { active = false; };
-    }, []);
-
-    const updateMaterialQuantity = (materialId, value) => {
-        setMaterialQuantities((previous) => ({
-            ...previous,
-            [materialId]: value,
-        }));
-    };
 
     const itemKey = (item, index) => String(item.id ?? item.boq_line_id ?? getSlNo(item) ?? index);
     const formatNumber = (value) => {
@@ -236,55 +191,6 @@ export default function GenerateWorkOrder() {
             });
         }
 
-        if (materialsLoading) {
-            return setModal({
-                type: "error",
-                title: "Materials still loading",
-                message: "Wait for the materials inventory to finish loading, then generate the work order."
-            });
-        }
-
-        if (materialsError) {
-            return setModal({
-                type: "error",
-                title: "Materials unavailable",
-                message: `The materials inventory could not be loaded: ${materialsError}. Reload the page and try again.`
-            });
-        }
-
-        const invalidMaterialAllocations = materials
-            .map((material) => {
-                const rawValue = materialQuantities[material.id] ?? "";
-                if (String(rawValue).trim() === "") return null;
-
-                const quantity = Number(String(rawValue).replace(/,/g, "").trim());
-                const available = Number(material.quantity);
-
-                if (!Number.isFinite(quantity) || quantity < 0) {
-                    return `${material.name}: enter a valid non-negative quantity.`;
-                }
-                if (quantity > 0 && (!Number.isFinite(available) || quantity > available)) {
-                    return `${material.name}: requested ${quantity}, but only ${formatNumber(available)} ${material.unit || ""} is available.`;
-                }
-                return null;
-            })
-            .filter(Boolean);
-
-        if (invalidMaterialAllocations.length) {
-            return setModal({
-                type: "error",
-                title: "Check material allocations",
-                message: invalidMaterialAllocations.join("\\n")
-            });
-        }
-
-        const materialsPayload = materials
-            .map((material) => ({
-                material_id: Number(material.id),
-                quantity: Number(String(materialQuantities[material.id] ?? "0").replace(/,/g, "").trim()) || 0,
-            }))
-            .filter((material) => material.quantity > 0);
-
         const itemsPayload = selectedItems.map((item, index) => {
             const key = itemKey(item, index);
             return {
@@ -312,7 +218,6 @@ export default function GenerateWorkOrder() {
             negotiable_rate: itemsPayload.reduce((sum, item) => sum + item.quantity * item.negotiable_rate, 0),
             approved_rate: itemsPayload.reduce((sum, item) => sum + item.amount, 0),
             items: itemsPayload,
-            materials: materialsPayload,
         };
 
         setLoading(true);
@@ -411,62 +316,8 @@ export default function GenerateWorkOrder() {
                     )}
                 </section>
 
-                <section style={styles.card}>
-                    <h2 style={styles.heading}>Materials Required</h2>
-                    <p style={styles.materialHelp}>
-                        Enter the quantity of each material to allocate to this work order.
-                        Leave a quantity blank or enter 0 if the material is not required.
-                        Allocated quantities are checked against available stock.
-                    </p>
-
-                    {materialsLoading ? (
-                        <p>Loading materials inventory…</p>
-                    ) : materialsError ? (
-                        <p style={styles.errorText}>{materialsError}</p>
-                    ) : materials.length === 0 ? (
-                        <p>No materials are available in the inventory. Add materials and stock in the Materials section first.</p>
-                    ) : (
-                        <div style={styles.tableContainer}>
-                            <table style={styles.materialTable}>
-                                <thead>
-                                    <tr>
-                                        <th style={styles.th}>Material</th>
-                                        <th style={styles.th}>Unit</th>
-                                        <th style={styles.th}>Available Stock</th>
-                                        <th style={styles.th}>Allocate Quantity</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {materials.map((material) => (
-                                        <tr key={material.id}>
-                                            <td style={{ ...styles.td, textAlign: "left" }}>{material.name}</td>
-                                            <td style={styles.td}>{material.unit || "—"}</td>
-                                            <td style={styles.td}>
-                                                {formatNumber(material.quantity)} {material.unit || ""}
-                                            </td>
-                                            <td style={styles.td}>
-                                                <input
-                                                    style={styles.rateInput}
-                                                    type="number"
-                                                    min="0"
-                                                    max={Number(material.quantity) || 0}
-                                                    step="any"
-                                                    value={materialQuantities[material.id] ?? ""}
-                                                    onChange={(e) => updateMaterialQuantity(material.id, e.target.value)}
-                                                    placeholder="0"
-                                                    aria-label={`Allocate ${material.name}`}
-                                                />
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </section>
-
                 <div style={styles.actions}>
-                    <button type="submit" disabled={loading || generated || selectedItems.length === 0 || materialsLoading || Boolean(materialsError)} style={styles.generateButton}>
+                    <button type="submit" disabled={loading || generated || selectedItems.length === 0} style={styles.generateButton}>
                         {loading ? "Generating..." : generated ? "Work Order Generated" : "Generate Work Order"}
                     </button>
                 </div>
@@ -500,9 +351,6 @@ const styles = {
     label: { display: "flex", flexDirection: "column", gap: "8px", fontWeight: "600" },
     input: { width: "100%", boxSizing: "border-box", padding: "14px", border: "1px solid #999", borderRadius: "4px", fontSize: "16px", marginTop: "10px" },
     tableContainer: { width: "100%", overflowX: "auto" },
-    materialHelp: { color: "#475569", lineHeight: 1.5, marginTop: "-12px", marginBottom: "20px" },
-    errorText: { color: "#b91c1c", fontWeight: 600 },
-    materialTable: { width: "100%", borderCollapse: "collapse", tableLayout: "auto", minWidth: "650px", fontFamily: "Arial, Helvetica, sans-serif", fontSize: "14px", color: "#111827" },
     table: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", minWidth: "1150px", fontFamily: "Arial, Helvetica, sans-serif", fontSize: "14px", color: "#111827" },
     th: { background: "#10182d", color: "#fff", padding: "11px 12px", border: "1px solid #d9dee7", textAlign: "center", verticalAlign: "middle", fontSize: "14px", lineHeight: 1.35, fontWeight: 700, whiteSpace: "normal" },
     td: { padding: "10px 10px", border: "1px solid #d9dee7", verticalAlign: "middle", fontSize: "14px", lineHeight: 1.4, color: "#111827", textAlign: "center", whiteSpace: "normal", overflowWrap: "anywhere" },
