@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "../styles/Dashboard.css";
+import API_BASE from "../config/api";
 
 /**
  * ViewWorkOrder
@@ -18,8 +19,19 @@ import "../styles/Dashboard.css";
 
 
 
+const STATUS_STYLES = {
+  pending: "status-pill--pending",
+  "pending approval": "status-pill--pending",
+  approved: "status-pill--approved",
+  rejected: "status-pill--rejected",
+  completed: "status-pill--approved",
+  open: "status-pill--open",
+  draft: "status-pill--open",
+};
+
 function StatusPill({ status }) {
-  const cls = STATUS_STYLES[status] || "status-pill--open";
+  const normalizedStatus = String(status || "open").trim().toLowerCase();
+  const cls = STATUS_STYLES[normalizedStatus] || "status-pill--open";
 
   return (
     <span className={`status-pill ${cls}`}>
@@ -37,6 +49,8 @@ export default function ViewWorkOrder() {
   const [workOrder, setWorkOrder] = useState(null);
   const [items, setItems] = useState([]);
   const [materials, setMaterials] = useState([]);
+  const [materialsError, setMaterialsError] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   const [loading, setLoading] = useState(true);
 
@@ -49,14 +63,20 @@ export default function ViewWorkOrder() {
   useEffect(() => {
 
     if (!workOrderId) {
+      setLoadError("Work order ID is missing from the URL.");
+      setLoading(false);
       return;
     }
+
+    let cancelled = false;
 
     const loadData = async () => {
 
       try {
 
         setLoading(true);
+        setLoadError("");
+        setMaterialsError("");
 
         /*
          * ==============================
@@ -65,7 +85,7 @@ export default function ViewWorkOrder() {
          */
 
         const workOrderRes = await fetch(
-          `http://127.0.0.1:8000/generated-work-order/${workOrderId}`
+          `${API_BASE}/generated-work-order/${encodeURIComponent(workOrderId)}`
         );
 
         if (!workOrderRes.ok) {
@@ -77,8 +97,10 @@ export default function ViewWorkOrder() {
         const workOrderData =
           await workOrderRes.json();
 
-        setWorkOrder(workOrderData.header || {});
-        setItems(workOrderData.items || []);
+        if (cancelled) return;
+
+        setWorkOrder(workOrderData.header || workOrderData.work_order || {});
+        setItems(Array.isArray(workOrderData.items) ? workOrderData.items : []);
 
         /*
          * ==============================
@@ -87,7 +109,7 @@ export default function ViewWorkOrder() {
          */
 
         const materialsRes = await fetch(
-          `http://127.0.0.1:8000/generated-work-order/${workOrderId}/materials`
+          `${API_BASE}/generated-work-order/${encodeURIComponent(workOrderId)}/materials`
         );
 
         if (materialsRes.ok) {
@@ -95,11 +117,16 @@ export default function ViewWorkOrder() {
           const materialsData =
             await materialsRes.json();
 
-          setMaterials(
-            Array.isArray(materialsData)
-              ? materialsData
-              : []
-          );
+          if (cancelled) return;
+
+          if (Array.isArray(materialsData)) {
+            setMaterials(materialsData);
+          } else if (Array.isArray(materialsData.materials)) {
+            setMaterials(materialsData.materials);
+          } else {
+            setMaterials([]);
+            setMaterialsError("The materials endpoint returned an unexpected response.");
+          }
 
         } else {
 
@@ -108,30 +135,29 @@ export default function ViewWorkOrder() {
            * don't break the entire Work Order page.
            */
 
+          if (cancelled) return;
           setMaterials([]);
+          setMaterialsError("Could not retrieve allocated materials. Check the API response.");
 
         }
 
       } catch (error) {
 
-        console.error(
-          "Error loading work order:",
-          error
-        );
-
-        alert(
-          "Could not load work order details."
-        );
+        console.error("Error loading work order:", error);
+        if (!cancelled) {
+          setLoadError(error?.message || "Could not load work order details.");
+        }
 
       } finally {
-
-        setLoading(false);
-
+        if (!cancelled) setLoading(false);
       }
 
     };
 
     loadData();
+    return () => {
+      cancelled = true;
+    };
 
   }, [workOrderId]);
 
@@ -163,6 +189,11 @@ export default function ViewWorkOrder() {
 
   };
 
+
+  const computedTotalAmount = items.reduce((sum, item) => {
+    const amount = Number(item.amount ?? item.total_amount ?? 0);
+    return sum + (Number.isFinite(amount) ? amount : 0);
+  }, 0);
 
   /*
    * ==============================
@@ -239,6 +270,30 @@ export default function ViewWorkOrder() {
 
   }
 
+
+  if (loadError) {
+    return (
+      <div className="dashboard-page">
+        <div className="dashboard-topbar">
+          <div className="dashboard-topbar__logo">🏗️</div>
+          <div className="dashboard-topbar__titles">
+            <span className="dashboard-topbar__title">Srusti Engineers</span>
+            <span className="dashboard-topbar__subtitle">DAILY PROGRESS DASHBOARD</span>
+          </div>
+        </div>
+        <div className="dashboard-body">
+          <div className="card">
+            <div className="table-empty">{loadError}</div>
+            <div className="page-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => navigate(`/work-orders/${projectId || ""}`)}>
+                Back to Work Orders
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   /*
    * ==============================
@@ -475,7 +530,7 @@ export default function ViewWorkOrder() {
                   </span>
 
                   <span className="info-item__value">
-                    {workOrder.contractor || "-"}
+                    {workOrder.contractor_name || workOrder.contractor || "-"}
                   </span>
 
                 </div>
@@ -488,7 +543,7 @@ export default function ViewWorkOrder() {
                   </span>
 
                   <span className="info-item__value">
-                    {workOrder.phone || "-"}
+                    {workOrder.phone || workOrder.contractor_phone || "-"}
                   </span>
 
                 </div>
@@ -518,7 +573,7 @@ export default function ViewWorkOrder() {
                   </span>
 
                   <span className="info-item__value">
-                    {workOrder.work_order_date || "-"}
+                    {workOrder.work_order_date || workOrder.created_at || "-"}
                   </span>
 
                 </div>
@@ -533,7 +588,7 @@ export default function ViewWorkOrder() {
                   <span className="info-item__value">
 
                     {formatCurrency(
-                      workOrder.total_amount
+                      workOrder.total_amount ?? workOrder.amount ?? computedTotalAmount
                     )}
 
                   </span>
@@ -675,11 +730,7 @@ export default function ViewWorkOrder() {
                       </th>
 
                       <th>
-                        Taxable Amount
-                      </th>
-
-                      <th>
-                        Total Amount
+                        Amount
                       </th>
 
                     </tr>
@@ -694,7 +745,7 @@ export default function ViewWorkOrder() {
                       <tr>
 
                         <td
-                          colSpan={7}
+                          colSpan={6}
                           className="table-empty"
                         >
                           No items on this work order.
@@ -721,16 +772,12 @@ export default function ViewWorkOrder() {
 
                         <td className="cell-strong">
 
-                          {item.task_name ||
-                            item.description ||
-                            "-"}
+                          {item.description || item.task_name || "-"}
 
                         </td>
 
                         <td>
-                          {item.qty ??
-                            item.quantity ??
-                            "-"}
+                          {item.quantity ?? item.qty ?? "-"}
                         </td>
 
                         <td>
@@ -740,26 +787,13 @@ export default function ViewWorkOrder() {
                         <td>
 
                           {formatCurrency(
-                            item.rate ??
-                            item.boq_rate
+                            item.approved_rate ?? item.rate ?? item.boq_rate
                           )}
 
                         </td>
 
                         <td>
-
-                          {formatCurrency(
-                            item.taxable_amount
-                          )}
-
-                        </td>
-
-                        <td>
-
-                          {formatCurrency(
-                            item.total_amount
-                          )}
-
+                          {formatCurrency(item.amount ?? item.total_amount)}
                         </td>
 
                       </tr>
@@ -828,7 +862,7 @@ export default function ViewWorkOrder() {
                           className="table-empty"
                         >
 
-                          No materials allocated.
+                          {materialsError || "No materials allocated."}
 
                         </td>
 
@@ -848,9 +882,7 @@ export default function ViewWorkOrder() {
 
                             <td className="cell-strong">
 
-                              {material.material ||
-                                material.material_name ||
-                                "-"}
+                              {material.material_name || material.material || material.name || "-"}
 
                             </td>
 
