@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-const API_BASE = "http://127.0.0.1:8000";
+import API_BASE from "../config/api";
 
 const thStyle = {
     padding: "12px",
@@ -290,12 +290,6 @@ export default function EngineerWorkOrders() {
         );
     };
 
-    const removeMaterial = (id) => {
-        setSelectedMaterials((previous) =>
-            previous.filter((material) => Number(material.id) !== Number(id))
-        );
-    };
-
     /* =====================================================
        WORKER MANAGEMENT
     ===================================================== */
@@ -317,53 +311,6 @@ export default function EngineerWorkOrders() {
     };
 
     /* =====================================================
-       SAVE ENGINEER MATERIAL ALLOCATION
-       Allocations are independent of BOQ and inventory stock.
-    ===================================================== */
-
-    const saveMaterialAllocations = async () => {
-        if (!selectedWorkOrder) {
-            throw new Error("Open a work order before allocating materials.");
-        }
-
-        const payload = {
-            materials: selectedMaterials
-                .filter((material) => Number(material.quantity) > 0)
-                .map((material) => ({
-                    material_id: Number(material.id),
-                    quantity: Number(material.quantity),
-                })),
-        };
-
-        const response = await fetch(
-            `${API_BASE}/site-engineer/work-orders/${selectedWorkOrder.id}/materials`,
-            {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-            }
-        );
-        const data = await response.json();
-        if (!response.ok) {
-            throw new Error(data.detail || "Could not save material allocations.");
-        }
-        return data;
-    };
-
-    const handleSaveMaterialAllocations = async () => {
-        try {
-            setError("");
-            const result = await saveMaterialAllocations();
-            alert(result.message || "Material allocations saved.");
-            if (selectedWorkOrder) {
-                await fetchWorkOrder(selectedWorkOrder.id);
-            }
-        } catch (err) {
-            setError(err.message || "Could not save material allocations.");
-        }
-    };
-
-    /* =====================================================
        APPROVE WORK ORDER
     ===================================================== */
 
@@ -374,9 +321,6 @@ export default function EngineerWorkOrders() {
 
         try {
             setError("");
-
-            // Persist the engineer's current allocation before approving.
-            await saveMaterialAllocations();
 
             const response = await fetch(
                 `${API_BASE}/site-engineer/work-orders/${selectedWorkOrder.id}/approve`,
@@ -903,14 +847,11 @@ export default function EngineerWorkOrders() {
                             <h2
                                 style={{
                                     marginTop: 0,
-                                    marginBottom: "12px",
+                                    marginBottom: "20px",
                                 }}
                             >
-                                Manual Material Allocation
+                                Materials Required
                             </h2>
-                            <p style={{ color: "#475569", marginTop: 0, marginBottom: "18px" }}>
-                                Assign materials and quantities here, independently of the BOQ. Allocation is not limited by inventory stock, and allocating materials does not reduce the inventory quantity.
-                            </p>
 
                             <select
                                 defaultValue=""
@@ -1043,45 +984,12 @@ export default function EngineerWorkOrders() {
                                                     >
                                                         −
                                                     </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => removeMaterial(material.id)}
-                                                        style={{
-                                                            marginLeft: "8px",
-                                                            padding: "8px 10px",
-                                                            border: "1px solid #ef4444",
-                                                            borderRadius: "5px",
-                                                            background: "#fff",
-                                                            color: "#b91c1c",
-                                                            cursor: "pointer",
-                                                        }}
-                                                    >
-                                                        Remove
-                                                    </button>
                                                 </td>
                                             </tr>
                                         ))}
                                     </tbody>
                                 </table>
                             )}
-                        </div>
-
-                        <div style={{ marginTop: "16px", display: "flex", justifyContent: "flex-end" }}>
-                            <button
-                                type="button"
-                                onClick={handleSaveMaterialAllocations}
-                                style={{
-                                    padding: "12px 20px",
-                                    background: "#2563eb",
-                                    color: "white",
-                                    border: "none",
-                                    borderRadius: "7px",
-                                    fontWeight: 600,
-                                    cursor: "pointer",
-                                }}
-                            >
-                                Save Material Allocation
-                            </button>
                         </div>
 
                         {/* WORKERS */}
