@@ -200,6 +200,10 @@ export default function GenerateWorkOrder() {
     const [endDate, setEndDate] = useState("");
 
     const [itemRates, setItemRates] = useState({});
+    const [inventoryMaterials, setInventoryMaterials] = useState([]);
+    const [materialQuantities, setMaterialQuantities] = useState({});
+    const [materialsLoading, setMaterialsLoading] = useState(true);
+    const [materialsError, setMaterialsError] = useState("");
     const [loading, setLoading] = useState(false);
     const [generated, setGenerated] = useState(false);
     const [modal, setModal] = useState(null);
@@ -253,6 +257,30 @@ export default function GenerateWorkOrder() {
             active = false;
         };
     }, [projectId]);
+
+    // Load the live inventory list so this work order can carry its planned
+    // material quantities. Inventory is not deducted until approval.
+    useEffect(() => {
+        let active = true;
+        const loadMaterials = async () => {
+            setMaterialsLoading(true);
+            setMaterialsError("");
+            try {
+                const response = await fetch(`${API_BASE}/materials`);
+                const result = await response.json();
+                if (!response.ok) {
+                    throw new Error(result.detail || "Could not load inventory materials");
+                }
+                if (active) setInventoryMaterials(Array.isArray(result) ? result : []);
+            } catch (error) {
+                if (active) setMaterialsError(error.message || "Could not load materials");
+            } finally {
+                if (active) setMaterialsLoading(false);
+            }
+        };
+        loadMaterials();
+        return () => { active = false; };
+    }, []);
 
     const itemKey = (item, index) => String(item.id ?? item.boq_line_id ?? getSlNo(item) ?? index);
     const formatNumber = (value) => {
@@ -487,6 +515,27 @@ export default function GenerateWorkOrder() {
 
         // Materials allocation has been removed.
         // Submit only the work-order and BOQ information.
+        const materialsPayload = inventoryMaterials
+            .map((material) => ({
+                material_id: Number(material.id),
+                quantity: Number(String(materialQuantities[material.id] ?? "").replace(/,/g, "").trim()) || 0,
+            }))
+            .filter((material) => material.quantity > 0);
+
+        const invalidMaterialQuantity = inventoryMaterials.find((material) => {
+            const raw = String(materialQuantities[material.id] ?? "").trim();
+            if (!raw) return false;
+            const quantity = Number(raw.replace(/,/g, ""));
+            return !Number.isFinite(quantity) || quantity < 0;
+        });
+        if (invalidMaterialQuantity) {
+            return setModal({
+                type: "error",
+                title: "Invalid material quantity",
+                message: `Enter a valid non-negative quantity for ${invalidMaterialQuantity.name}.`,
+            });
+        }
+
         const payload = {
             project_id: projectId,
             contractor_name: contractorName.trim(),
@@ -507,6 +556,7 @@ export default function GenerateWorkOrder() {
             ),
 
             items: itemsPayload,
+            materials: materialsPayload,
         };
 
         setLoading(true);
@@ -675,6 +725,56 @@ export default function GenerateWorkOrder() {
                             />
                         </label>
                     </div>
+                </section>
+
+                <section style={styles.card}>
+                    <h2 style={styles.heading}>Planned Materials for This Work Order</h2>
+                    <p style={{ color: "#475569", marginTop: "-12px", marginBottom: "20px" }}>
+                        Enter the required quantity for each material. These quantities are attached to this work order;
+                        inventory is deducted only when the work order is approved.
+                    </p>
+                    {materialsLoading ? (
+                        <p>Loading inventory materials…</p>
+                    ) : materialsError ? (
+                        <p style={{ color: "#b91c1c" }}>{materialsError}</p>
+                    ) : inventoryMaterials.length === 0 ? (
+                        <p>No inventory materials have been created yet. Add materials in the Materials page first.</p>
+                    ) : (
+                        <div style={styles.tableContainer}>
+                            <table style={{ ...styles.table, minWidth: "650px" }}>
+                                <thead><tr>
+                                    <th style={styles.th}>Material</th>
+                                    <th style={styles.th}>Unit</th>
+                                    <th style={styles.th}>Current Stock</th>
+                                    <th style={styles.th}>Required Quantity</th>
+                                </tr></thead>
+                                <tbody>
+                                    {inventoryMaterials.map((material) => (
+                                        <tr key={material.id}>
+                                            <td style={{ ...styles.td, textAlign: "left" }}>{material.name}</td>
+                                            <td style={styles.td}>{material.unit || "—"}</td>
+                                            <td style={styles.td}>{formatNumber(material.quantity)}</td>
+                                            <td style={styles.td}>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    step="any"
+                                                    value={materialQuantities[material.id] ?? ""}
+                                                    onChange={(event) => setMaterialQuantities((previous) => ({
+                                                        ...previous,
+                                                        [material.id]: event.target.value,
+                                                    }))}
+                                                    placeholder="0 = not required"
+                                                    style={styles.rateInput}
+                                                    aria-label={`Planned quantity for ${material.name}`}
+                                                />
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
                 </section>
 
                 <section style={styles.card}>

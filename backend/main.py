@@ -176,7 +176,8 @@ def create_generated_work_order_tables():
             unskilled_workers INTEGER DEFAULT 0,
             semi_skilled_workers INTEGER DEFAULT 0,
             remark TEXT DEFAULT '',
-            approved_at TEXT
+            approved_at TEXT,
+            materials_deducted INTEGER NOT NULL DEFAULT 0
         )
     """)
 
@@ -299,6 +300,34 @@ def ensure_generated_work_order_columns():
     conn.commit()
     conn.close()
 create_generated_work_order_tables()
+
+# Migration: track whether approved work-order allocations have been deducted.
+# Existing work orders with allocations were deducted by the previous generation
+# endpoint, so mark them as already deducted to avoid double-charging stock.
+def ensure_work_order_material_deduction_column():
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+    try:
+        cursor.execute("PRAGMA table_info(generated_work_orders)")
+        columns = {row[1] for row in cursor.fetchall()}
+        if "materials_deducted" not in columns:
+            cursor.execute(
+                "ALTER TABLE generated_work_orders "
+                "ADD COLUMN materials_deducted INTEGER NOT NULL DEFAULT 0"
+            )
+            cursor.execute("""
+                UPDATE generated_work_orders
+                SET materials_deducted = 1
+                WHERE id IN (
+                    SELECT DISTINCT generated_work_order_id
+                    FROM generated_work_order_materials
+                )
+            """)
+        conn.commit()
+    finally:
+        conn.close()
+
+ensure_work_order_material_deduction_column()
 ensure_generated_work_order_columns()
 
 
@@ -1880,11 +1909,37 @@ def delete_generated_work_order(work_order_id: int):
             (work_order_id,)
         )
 
-        if not cursor.fetchone():
+        work_order = cursor.fetchone()
+        if not work_order:
             raise HTTPException(
                 status_code=404,
                 detail="Work order not found"
             )
+
+        cursor.execute("""
+            SELECT materials_deducted
+            FROM generated_work_orders
+            WHERE id = ?
+        """, (work_order_id,))
+        deduction_row = cursor.fetchone()
+        if deduction_row and bool(deduction_row[0]):
+            cursor.execute("""
+                SELECT gwm.material_id,
+                       MAX(gwm.quantity - COALESCE(consumed.total, 0), 0) AS unused_qty
+                FROM generated_work_order_materials gwm
+                LEFT JOIN (
+                    SELECT material_id, generated_work_order_id,
+                           SUM(material_consumed_qty) AS total
+                    FROM generated_material_consumption
+                    GROUP BY material_id, generated_work_order_id
+                ) consumed
+                  ON consumed.material_id = gwm.material_id
+                 AND consumed.generated_work_order_id = gwm.generated_work_order_id
+                WHERE gwm.generated_work_order_id = ?
+                GROUP BY gwm.material_id
+            """, (work_order_id,))
+            for material_id, unused_qty in cursor.fetchall():
+                cursor.execute("UPDATE materials SET quantity = quantity + ? WHERE id = ?", (float(unused_qty or 0), material_id))
 
         cursor.execute(
             """
@@ -1953,11 +2008,24 @@ def get_generated_work_order_materials(work_order_id: int):
                 generated_work_order_materials.material_id,
                 materials.name AS material_name,
                 materials.unit AS unit,
-                generated_work_order_materials.quantity
+                generated_work_order_materials.quantity AS quantity,
+                COALESCE(consumption.total_consumed, 0) AS consumed_quantity,
+                MAX(
+                    generated_work_order_materials.quantity - COALESCE(consumption.total_consumed, 0),
+                    0
+                ) AS remaining_quantity
             FROM generated_work_order_materials
             JOIN materials
                 ON materials.id =
                    generated_work_order_materials.material_id
+            LEFT JOIN (
+                SELECT material_id, generated_work_order_id,
+                       SUM(material_consumed_qty) AS total_consumed
+                FROM generated_material_consumption
+                GROUP BY material_id, generated_work_order_id
+            ) AS consumption
+                ON consumption.material_id = generated_work_order_materials.material_id
+               AND consumption.generated_work_order_id = generated_work_order_materials.generated_work_order_id
             WHERE generated_work_order_materials.generated_work_order_id = ?
             ORDER BY generated_work_order_materials.id
         """, (work_order_id,))
@@ -3858,18 +3926,11 @@ def create_generated_work_order(data: GenerateWorkOrderRequest):
 
             material_id, material_name, material_unit, available_quantity = material_row
 
-            if material.quantity > available_quantity:
-                raise HTTPException(
-                    status_code=400,
-                    detail=(
-                        f"Insufficient {material_name} stock. "
-                        f"Available: {available_quantity} {material_unit}."
-                    )
-                )
-
+            # Planned quantity is attached to the pending work order now.
+            # Stock is deducted only after approval, inside the approval transaction.
             material_allocations.append({
                 "material_id": material_id,
-                "quantity": material.quantity
+                "quantity": float(material.quantity)
             })
 
         cursor.execute("""
@@ -3957,14 +4018,6 @@ def create_generated_work_order(data: GenerateWorkOrderRequest):
                 material["quantity"]
             ))
 
-            cursor.execute("""
-                UPDATE materials
-                SET quantity = quantity - ?
-                WHERE id = ?
-            """, (
-                material["quantity"],
-                material["material_id"]
-            ))
 
 
 
@@ -4573,9 +4626,7 @@ def approve_generated_work_order(
     cursor = conn.cursor()
 
     try:
-
-
-
+        cursor.execute("BEGIN IMMEDIATE")
 
         cursor.execute("""
             SELECT
@@ -4603,6 +4654,54 @@ def approve_generated_work_order(
                 status_code=400,
                 detail="Only pending work orders can be approved"
             )
+
+        # Reserve/deduct planned material quantities only on approval.
+        cursor.execute("""
+            SELECT materials_deducted
+            FROM generated_work_orders
+            WHERE id = ?
+        """, (work_order_id,))
+        deduction_state = cursor.fetchone()
+        already_deducted = bool(deduction_state[0]) if deduction_state else False
+
+        if not already_deducted:
+            cursor.execute("""
+                SELECT gwm.material_id, gwm.quantity, m.name, m.unit, m.quantity
+                FROM generated_work_order_materials gwm
+                JOIN materials m ON m.id = gwm.material_id
+                WHERE gwm.generated_work_order_id = ?
+                ORDER BY gwm.material_id
+            """, (work_order_id,))
+            planned_materials = cursor.fetchall()
+
+            for material_id, allocated_qty, material_name, material_unit, stock_qty in planned_materials:
+                allocated_qty = float(allocated_qty or 0)
+                stock_qty = float(stock_qty or 0)
+                if allocated_qty < 0:
+                    raise HTTPException(status_code=400, detail=f"Invalid allocation quantity for {material_name}.")
+                if allocated_qty > stock_qty + 1e-9:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=(f"Insufficient {material_name} stock to approve. "
+                               f"Required: {allocated_qty} {material_unit}; "
+                               f"available: {stock_qty} {material_unit}.")
+                    )
+                cursor.execute("""
+                    UPDATE materials
+                    SET quantity = quantity - ?
+                    WHERE id = ? AND quantity >= ?
+                """, (allocated_qty, material_id, allocated_qty))
+                if cursor.rowcount != 1:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Stock changed while approving {material_name}. Refresh and retry."
+                    )
+
+            cursor.execute("""
+                UPDATE generated_work_orders
+                SET materials_deducted = 1
+                WHERE id = ?
+            """, (work_order_id,))
 
         project_id = work_order["project_id"]
 
@@ -4718,7 +4817,16 @@ def save_material_consumption(data: dict):
     try:
 
         work_order_id = int(data["work_order_id"])
-        entry_date = data["entry_date"]
+        entry_date = str(data["entry_date"]).strip()
+        if not entry_date:
+            raise HTTPException(status_code=400, detail="Consumption date is required")
+
+        cursor.execute("SELECT status FROM generated_work_orders WHERE id = ?", (work_order_id,))
+        work_order_status = cursor.fetchone()
+        if not work_order_status:
+            raise HTTPException(status_code=404, detail="Work Order not found")
+        if work_order_status[0] != "Approved":
+            raise HTTPException(status_code=400, detail="Material consumption can only be recorded for approved work orders")
 
         materials = data.get("materials", [])
 
