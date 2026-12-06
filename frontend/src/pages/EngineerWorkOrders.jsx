@@ -374,6 +374,52 @@ export default function EngineerWorkOrders() {
     };
 
     /* =====================================================
+       SAVE MATERIAL ALLOCATION
+    ===================================================== */
+
+    const saveMaterialAllocation = async () => {
+        if (!selectedWorkOrder) {
+            return false;
+        }
+
+        const payload = {
+            materials: selectedMaterials
+                .filter((material) => Number(material.quantity) > 0)
+                .map((material) => ({
+                    material_id: Number(material.id),
+                    quantity: Number(material.quantity),
+                })),
+        };
+
+        const response = await fetch(
+            `${API_BASE}/site-engineer/work-orders/${selectedWorkOrder.id}/materials`,
+            {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            }
+        );
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || "Failed to save material allocations.");
+        }
+        return true;
+    };
+
+    const handleSaveMaterialsOnly = async () => {
+        try {
+            setError("");
+            await saveMaterialAllocation();
+            alert("Material allocations saved.");
+            await fetchWorkOrder(selectedWorkOrder.id);
+        } catch (err) {
+            console.error("SAVE MATERIAL ALLOCATION ERROR:", err);
+            setError(err.message || "Failed to save material allocations.");
+        }
+    };
+
+    /* =====================================================
        APPROVE WORK ORDER
     ===================================================== */
 
@@ -1224,21 +1270,39 @@ export default function EngineerWorkOrders() {
                                     resize: "vertical",
                                 }}
                             />
-                            <button
-                                type="button"
-                                onClick={handleApprove}
-                                style={{
-                                    padding: "12px 25px",
-                                    background: "#16a34a",
-                                    color: "white",
-                                    border: "none",
-                                    borderRadius: "6px",
-                                    cursor: "pointer",
-                                    fontWeight: 600,
-                                }}
-                            >
-                                Approve Work Order
-                            </button>
+                            {String(selectedWorkOrder.status || "").toLowerCase() === "approved" ? (
+                                <button
+                                    type="button"
+                                    onClick={handleSaveMaterialsOnly}
+                                    style={{
+                                        padding: "12px 25px",
+                                        background: "#2563eb",
+                                        color: "white",
+                                        border: "none",
+                                        borderRadius: "6px",
+                                        cursor: "pointer",
+                                        fontWeight: 600,
+                                    }}
+                                >
+                                    Save Material Allocation
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={handleApprove}
+                                    style={{
+                                        padding: "12px 25px",
+                                        background: "#16a34a",
+                                        color: "white",
+                                        border: "none",
+                                        borderRadius: "6px",
+                                        cursor: "pointer",
+                                        fontWeight: 600,
+                                    }}
+                                >
+                                    Approve Work Order
+                                </button>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -1486,6 +1550,24 @@ export default function EngineerWorkOrders() {
                                             {workOrder.status || "Approved"}
                                         </div>
                                     </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            navigate(`/engineer/work-orders/${workOrder.id}`)
+                                        }
+                                        style={{
+                                            padding: "12px 20px",
+                                            background: "#2563eb",
+                                            color: "#fff",
+                                            border: "none",
+                                            borderRadius: "7px",
+                                            cursor: "pointer",
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        Manage Materials
+                                    </button>
 
                                     <button
                                         type="button"

@@ -4577,10 +4577,10 @@ def save_site_engineer_work_order_materials(
         work_order = cursor.fetchone()
         if not work_order:
             raise HTTPException(status_code=404, detail="Work Order not found")
-        if work_order["status"] != "Pending Approval":
+        if work_order["status"] not in ("Pending Approval", "Approved"):
             raise HTTPException(
                 status_code=400,
-                detail="Materials can only be allocated before work-order approval.",
+                detail="Materials can only be allocated to pending or approved work orders.",
             )
 
         normalized = {}
@@ -4722,6 +4722,44 @@ def approve_generated_work_order(
 
 
 
+
+        # Persist the engineer's manually selected materials as part of approval.
+        # This is independent of BOQ and does not validate/deduct inventory stock.
+        normalized_materials = {}
+        for material in data.materials:
+            material_id = int(material.material_id)
+            quantity = float(material.quantity)
+
+            if quantity <= 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Allocated material quantity must be greater than zero.",
+                )
+
+            cursor.execute("SELECT id FROM materials WHERE id = ?", (material_id,))
+            if not cursor.fetchone():
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Inventory material {material_id} was not found.",
+                )
+
+            normalized_materials[material_id] = (
+                normalized_materials.get(material_id, 0.0) + quantity
+            )
+
+        cursor.execute(
+            "DELETE FROM generated_work_order_materials WHERE generated_work_order_id = ?",
+            (work_order_id,),
+        )
+        for material_id, quantity in normalized_materials.items():
+            cursor.execute(
+                """
+                INSERT INTO generated_work_order_materials
+                    (generated_work_order_id, material_id, quantity)
+                VALUES (?, ?, ?)
+                """,
+                (work_order_id, material_id, quantity),
+            )
 
         approved_at = datetime.now().strftime(
             "%Y-%m-%d %H:%M:%S"
