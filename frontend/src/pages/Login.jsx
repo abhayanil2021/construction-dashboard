@@ -7,6 +7,7 @@ export default function Login() {
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [serverWakeNotice, setServerWakeNotice] = useState(false);
 
   const navigate = useNavigate();
 
@@ -19,6 +20,8 @@ export default function Login() {
     }
 
     setLoading(true);
+    setServerWakeNotice(false);
+    const wakeNoticeTimer = window.setTimeout(() => setServerWakeNotice(true), 5000);
 
     try {
       const res = await fetch(`${API_BASE}/login`, {
@@ -62,7 +65,9 @@ export default function Login() {
       console.error("Login error:", err);
       alert("Unable to connect to server");
     } finally {
+      window.clearTimeout(wakeNoticeTimer);
       setLoading(false);
+      setServerWakeNotice(false);
     }
   };
 
@@ -283,8 +288,13 @@ export default function Login() {
                 cursor: loading ? "not-allowed" : "pointer",
               }}
             >
-              {loading ? "Signing in..." : "Sign In"}
+              {loading ? (serverWakeNotice ? "Waiting for server..." : "Signing in...") : "Sign In"}
             </button>
+          {loading && serverWakeNotice && (
+            <p role="status" style={{ color: "#64748b", fontSize: "13px", lineHeight: 1.5, marginTop: "12px" }}>
+              The server may be starting after inactivity. This can take up to a minute on the free hosting plan; please keep this page open.
+            </p>
+          )}
           </form>
         </div>
       </div>
