@@ -1123,10 +1123,10 @@ def _boq_safe_filename(filename: str):
     if not name:
         raise HTTPException(status_code=400, detail="BOQ filename is required")
 
-    if not name.lower().endswith((".xlsx", ".xls", ".xlsm")):
+    if not name.lower().endswith((".xlsx", ".xls", ".xlsm", ".xlsb")):
         raise HTTPException(
             status_code=400,
-            detail="Only Excel BOQ files (.xlsx, .xls, .xlsm) are supported"
+            detail="Unsupported BOQ file type. Upload .xlsx, .xls, .xlsm, or .xlsb."
         )
 
     return name
@@ -1143,73 +1143,60 @@ def _boq_list_files(project_id: str):
         path = os.path.join(project_folder, name)
         if (
             os.path.isfile(path)
-            and name.lower().endswith((".xlsx", ".xls", ".xlsm"))
+            and name.lower().endswith((".xlsx", ".xls", ".xlsm", ".xlsb"))
         ):
             files.append(name)
 
     return sorted(files, key=lambda name: name.lower())
 
 
-def _boq_make_xls_readable(file_path: str) -> str:
-    """
-    Make legacy .xls BOQs readable without requiring xlrd.
-
-    Pandas/openpyxl can read .xlsx directly, but legacy .xls files need
-    xlrd. If xlrd is unavailable, fall back to LibreOffice/soffice when
-    available and convert the workbook to .xlsx.
-    """
-    if not file_path.lower().endswith(".xls") or file_path.lower().endswith(".xlsx"):
-        return file_path
-
-
-
-    try:
-        with pd.ExcelFile(file_path) as _:
-            return file_path
-    except Exception:
-        pass
-
-    soffice = shutil.which("soffice") or shutil.which("libreoffice")
-    if not soffice:
-        raise RuntimeError(
-            "This is a legacy .xls workbook and neither xlrd nor LibreOffice "
-            "is available to read it."
+def _boq_excel_engine(file_path: str) -> str:
+    """Return the pandas engine required for the workbook's Excel format."""
+    extension = os.path.splitext(str(file_path))[1].lower()
+    engines = {
+        ".xlsx": "openpyxl",
+        ".xlsm": "openpyxl",
+        ".xls": "xlrd",
+        ".xlsb": "pyxlsb",
+    }
+    engine = engines.get(extension)
+    if engine is None:
+        raise ValueError(
+            "Unsupported Excel workbook extension. Supported formats: "
+            ".xlsx, .xls, .xlsm, and .xlsb."
         )
-
-    source_dir = os.path.dirname(os.path.abspath(file_path))
-    source_name = os.path.basename(file_path)
-    stem = os.path.splitext(source_name)[0]
-    converted_name = f"{stem}.xlsx"
-    converted_path = os.path.join(source_dir, converted_name)
+    return engine
 
 
-    if os.path.exists(converted_path):
-        os.remove(converted_path)
-
-    result = subprocess.run(
-        [
-            soffice,
-            "--headless",
-            "--convert-to",
-            "xlsx",
-            "--outdir",
-            source_dir,
-            file_path,
-        ],
-        capture_output=True,
-        text=True,
-        timeout=120,
+def _boq_read_excel(file_path: str, **kwargs):
+    """Read BOQ data using the matching Excel parser."""
+    return pd.read_excel(
+        file_path,
+        engine=_boq_excel_engine(file_path),
+        **kwargs,
     )
 
-    if result.returncode != 0 or not os.path.exists(converted_path):
-        raise RuntimeError(
-            "Could not convert the .xls workbook to .xlsx. "
-            f"LibreOffice output: {result.stdout or result.stderr}"
-        )
 
-    os.remove(file_path)
-    return converted_path
-
+def _boq_make_xls_readable(file_path: str) -> str:
+    """Validate with the native Excel parser; no office conversion required."""
+    engine = _boq_excel_engine(file_path)
+    try:
+        with pd.ExcelFile(file_path, engine=engine):
+            pass
+    except Exception as exc:
+        message = str(exc).lower()
+        if any(term in message for term in (
+            "password", "encrypted", "encryption", "decrypt",
+        )):
+            raise ValueError(
+                "This workbook is password-protected or encrypted. "
+                "Remove its password and upload it again."
+            ) from exc
+        raise ValueError(
+            "The file is not a valid or readable Excel workbook, or it is "
+            "corrupted. Save it again from Excel and retry."
+        ) from exc
+    return file_path
 
 def _boq_choose_primary_sheet(file_path: str, sheet_names: list[str]):
     """Choose the sheet containing the BOQ even if it is not named BOQ."""
@@ -1226,7 +1213,7 @@ def _boq_choose_primary_sheet(file_path: str, sheet_names: list[str]):
 
     for name in sheet_names:
         try:
-            preview = pd.read_excel(file_path, sheet_name=name, header=None, nrows=40)
+            preview = _boq_read_excel(file_path, sheet_name=name, header=None, nrows=40)
             if _boq_find_header(preview) is not None:
                 return name
         except Exception:
@@ -2120,7 +2107,7 @@ def get_boq_sheet(
             detail=f"Could not open BOQ: {exc}"
         )
 
-    df = pd.read_excel(
+    df = _boq_read_excel(
         file_path,
         sheet_name=sheet_name,
         header=None
