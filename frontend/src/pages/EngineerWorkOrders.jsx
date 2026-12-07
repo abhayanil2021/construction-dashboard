@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import API_BASE from "../config/api";
@@ -44,6 +44,10 @@ export default function EngineerWorkOrders() {
 
     const [materials, setMaterials] = useState([]);
     const [selectedMaterials, setSelectedMaterials] = useState([]);
+    const [allocationSaveStatus, setAllocationSaveStatus] = useState("idle");
+    const allocationSaveQueue = useRef(Promise.resolve());
+    const allocationSaveSequence = useRef(0);
+
     const [materialsLoading, setMaterialsLoading] = useState(true);
 
     const [skilledWorkers, setSkilledWorkers] = useState(0);
@@ -245,6 +249,61 @@ export default function EngineerWorkOrders() {
         loadMaterials();
     }, []);
 
+    // Autosave edited material allocations so browser/session expiry does
+    // not discard the engineer's work. Requests are serialized in edit order.
+    useEffect(() => {
+        const orderId = selectedWorkOrder?.id;
+        if (!orderId || selectedMaterials.length === 0) return;
+
+        const materialsToSave = selectedMaterials
+            .filter((material) => Number(material.quantity) > 0)
+            .map((material) => ({
+                material_id: Number(material.id),
+                quantity: Number(material.quantity),
+            }));
+
+        // Never send an empty list from autosave: stale UI state must not clear
+        // previously stored allocations.
+        if (materialsToSave.length === 0) {
+            setAllocationSaveStatus("protected");
+            return;
+        }
+
+        const sequence = ++allocationSaveSequence.current;
+        setAllocationSaveStatus("pending");
+        const timer = window.setTimeout(() => {
+            setAllocationSaveStatus("saving");
+            const request = allocationSaveQueue.current
+                .catch(() => undefined)
+                .then(() => fetch(
+                    `${API_BASE}/site-engineer/work-orders/${orderId}/materials`,
+                    {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ materials: materialsToSave }),
+                    }
+                ));
+            allocationSaveQueue.current = request;
+
+            request.then(async (response) => {
+                const result = await response.json();
+                if (!response.ok) {
+                    throw new Error(result.detail || "Material auto-save failed.");
+                }
+                if (sequence === allocationSaveSequence.current) {
+                    setAllocationSaveStatus("saved");
+                }
+            }).catch((err) => {
+                console.error("MATERIAL ALLOCATION AUTO-SAVE:", err);
+                if (sequence === allocationSaveSequence.current) {
+                    setAllocationSaveStatus("error");
+                }
+            });
+        }, 700);
+
+        return () => window.clearTimeout(timer);
+    }, [selectedMaterials, selectedWorkOrder?.id]);
+
     /* =====================================================
        MATERIAL MANAGEMENT
     ===================================================== */
@@ -380,14 +439,18 @@ export default function EngineerWorkOrders() {
             return false;
         }
 
-        const payload = {
-            materials: selectedMaterials
-                .filter((material) => Number(material.quantity) > 0)
-                .map((material) => ({
-                    material_id: Number(material.id),
-                    quantity: Number(material.quantity),
-                })),
-        };
+        const materials = selectedMaterials
+            .filter((material) => Number(material.quantity) > 0)
+            .map((material) => ({
+                material_id: Number(material.id),
+                quantity: Number(material.quantity),
+            }));
+
+        if (materials.length === 0) {
+            throw new Error("No positive material quantities. Existing saved allocations have been preserved.");
+        }
+
+        const payload = { materials };
 
         const response = await fetch(
             `${API_BASE}/site-engineer/work-orders/${selectedWorkOrder.id}/materials`,
@@ -1251,6 +1314,17 @@ export default function EngineerWorkOrders() {
                                     resize: "vertical",
                                 }}
                             />
+                            <div style={{ fontSize: "13px", color: allocationSaveStatus === "error" ? "#b91c1c" : "#64748b", marginBottom: "12px" }}>
+                                {allocationSaveStatus === "pending" || allocationSaveStatus === "saving"
+                                    ? "Saving material allocations…"
+                                    : allocationSaveStatus === "saved"
+                                    ? "Material allocations saved"
+                                    : allocationSaveStatus === "protected"
+                                    ? "Existing saved allocations are protected"
+                                    : allocationSaveStatus === "error"
+                                    ? "Auto-save failed. Please use Save Material Allocation and check your connection."
+                                    : ""}
+                            </div>
                             {String(selectedWorkOrder.status || "").toLowerCase() === "approved" ? (
                                 <button
                                     type="button"
