@@ -316,9 +316,7 @@ def ensure_generated_work_order_columns():
     conn.close()
 create_generated_work_order_tables()
 
-# Migration: track whether approved work-order allocations have been deducted.
-# Existing work orders with allocations were deducted by the previous generation
-# endpoint, so mark them as already deducted to avoid double-charging stock.
+
 def ensure_work_order_material_deduction_column():
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
@@ -475,8 +473,7 @@ def reset_company_data():
         return cursor.fetchone() is not None
 
     try:
-        # Restore allocated material quantities before clearing
-        # work-order allocation records.
+     
         allocations = []
 
         if table_exists("generated_work_order_materials"):
@@ -505,7 +502,7 @@ def reset_company_data():
                     ),
                 )
 
-        # Delete child/transaction tables before their parent tables.
+        
         tables_to_clear = [
             "generated_work_area_progress",
             "generated_material_consumption",
@@ -522,7 +519,7 @@ def reset_company_data():
             if table_exists(table_name):
                 cursor.execute(f"DELETE FROM {table_name}")
 
-        # Reset counters only for tables that actually exist.
+       
         if table_exists("sqlite_sequence"):
             sequence_tables = [
                 table_name
