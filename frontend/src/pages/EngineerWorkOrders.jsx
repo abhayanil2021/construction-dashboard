@@ -175,7 +175,6 @@ export default function EngineerWorkOrders() {
                         material.name ??
                         material.material_name ??
                         "Unknown Material",
-                    unit: material.unit ?? "",
                     quantity: Number(material.quantity) || 0,
                 }))
             );
@@ -280,7 +279,6 @@ export default function EngineerWorkOrders() {
             {
                 id: material.id,
                 name: material.name,
-                unit: material.unit,
                 quantity: 0,
             },
         ]);
@@ -790,15 +788,7 @@ export default function EngineerWorkOrders() {
                                         >
                                             Description
                                         </th>
-                                        <th
-                                            style={{
-                                                ...thStyle,
-                                                width: "10%",
-                                                textAlign: "center",
-                                            }}
-                                        >
-                                            Unit
-                                        </th>
+                                        
                                         <th
                                             style={{
                                                 ...thStyle,
@@ -863,14 +853,7 @@ export default function EngineerWorkOrders() {
                                                         {item.description || "-"}
                                                     </td>
 
-                                                    <td
-                                                        style={{
-                                                            ...tdStyle,
-                                                            textAlign: "center",
-                                                        }}
-                                                    >
-                                                        {item.unit || "-"}
-                                                    </td>
+                                                
 
                                                     <td
                                                         style={{
@@ -981,7 +964,7 @@ export default function EngineerWorkOrders() {
                                         <tr>
                                             <th style={thStyle}>Material</th>
                                             <th style={thStyle}>Quantity</th>
-                                            <th style={thStyle}>Unit</th>
+                            
                                             <th style={thStyle}>Action</th>
                                         </tr>
                                     </thead>
@@ -1021,9 +1004,7 @@ export default function EngineerWorkOrders() {
                                                     />
                                                 </td>
 
-                                                <td style={tdStyle}>
-                                                    {material.unit}
-                                                </td>
+                                            
 
                                                 <td
                                                     style={{
