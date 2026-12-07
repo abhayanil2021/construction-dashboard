@@ -432,7 +432,7 @@ async def log_slow_requests(request: Request, call_next):
 
 @app.get("/health")
 def health_check():
-    # Lightweight platform health check; intentionally does not query the database.
+   
     return {"status": "ok"}
 
 
@@ -556,7 +556,7 @@ def reset_company_data():
     finally:
         conn.close()
 
-    # Clear uploaded BOQ files after the database transaction succeeds.
+   
     boq_folder = os.path.join("uploads", "boq")
 
     try:
@@ -4751,8 +4751,8 @@ def approve_generated_work_order(
 
 
 
-        # Persist the engineer's manually selected materials as part of approval.
-        # This is independent of BOQ and does not validate/deduct inventory stock.
+        
+      
         normalized_materials = {}
         for material in data.materials:
             material_id = int(material.material_id)
@@ -4775,7 +4775,7 @@ def approve_generated_work_order(
                 normalized_materials.get(material_id, 0.0) + quantity
             )
 
-        # Empty/stale browser payloads must not erase previously saved allocations.
+        
         if normalized_materials:
             cursor.execute(
                 "DELETE FROM generated_work_order_materials WHERE generated_work_order_id = ?",
