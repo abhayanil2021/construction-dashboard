@@ -24,6 +24,19 @@ const styles = {
 };
 
 const number = (value) => Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 });
+const TABLE_PAGE_SIZE = 40;
+function TablePagination({ page, setPage, total }) {
+  const pageCount = Math.max(1, Math.ceil(total / TABLE_PAGE_SIZE));
+  if (total <= TABLE_PAGE_SIZE) return null;
+  return (
+    <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 12, paddingTop: 12, color: "#667085", fontSize: 13 }}>
+      <span>{(page - 1) * TABLE_PAGE_SIZE + 1}–{Math.min(page * TABLE_PAGE_SIZE, total)} of {number(total)}</span>
+      <button type="button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} style={{ ...styles.button, opacity: page <= 1 ? 0.5 : 1 }}>Previous</button>
+      <button type="button" disabled={page >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))} style={{ ...styles.button, opacity: page >= pageCount ? 0.5 : 1 }}>Next</button>
+    </div>
+  );
+}
+
 const date = (value) => value ? new Date(value).toLocaleDateString("en-IN") : "—";
 
 function downloadCsv(rows, filename) {
@@ -47,6 +60,10 @@ export default function OwnerDashboard() {
   const [projectFilter, setProjectFilter] = useState("all");
   const [materialFilter, setMaterialFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [sitePage, setSitePage] = useState(1);
+  const [inventoryPage, setInventoryPage] = useState(1);
+  const [consumptionPage, setConsumptionPage] = useState(1);
+
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -95,6 +112,16 @@ export default function OwnerDashboard() {
     ].some((value) => String(value ?? "").toLowerCase().includes(query));
     return projectMatch && materialMatch && searchMatch;
   }), [data, projectFilter, materialFilter, search]);
+
+  useEffect(() => {
+    setSitePage(1);
+    setInventoryPage(1);
+    setConsumptionPage(1);
+  }, [projectFilter, materialFilter, search]);
+
+  const sitePageRows = filteredSiteMaterials.slice((sitePage - 1) * TABLE_PAGE_SIZE, sitePage * TABLE_PAGE_SIZE);
+  const inventoryPageRows = filteredInventory.slice((inventoryPage - 1) * TABLE_PAGE_SIZE, inventoryPage * TABLE_PAGE_SIZE);
+  const consumptionPageRows = filteredTransactions.slice((consumptionPage - 1) * TABLE_PAGE_SIZE, consumptionPage * TABLE_PAGE_SIZE);
 
   const summary = data?.summary || {};
 
@@ -165,13 +192,14 @@ export default function OwnerDashboard() {
                 <table style={styles.table}>
                   <thead><tr>{["Material", "Unit", "Available quantity"].map((h) => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
                   <tbody>
-                    {filteredInventory.map((row) => <tr key={row.id}>
+                    {inventoryPageRows.map((row) => <tr key={row.id}>
                       <td style={styles.td}>{row.name}</td><td style={styles.td}>{row.unit || "—"}</td><td style={styles.td}>{number(row.quantity)}</td>
                     </tr>)}
                     {!filteredInventory.length && <tr><td colSpan="3" style={{ ...styles.td, textAlign: "center", color: "#667085" }}>No inventory materials match this search.</td></tr>}
                   </tbody>
                 </table>
               </div>
+              <TablePagination page={inventoryPage} setPage={setInventoryPage} total={filteredInventory.length} />
             </section>
 
             <section style={{ ...styles.panel, marginBottom: 18 }}>
@@ -190,7 +218,7 @@ export default function OwnerDashboard() {
                 <table style={styles.table}>
                   <thead><tr>{["Site / Project", "Material", "Contractor", "Work order", "Status", "Allocated", "Consumed", "Unconsumed allocation"].map((h) => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
                   <tbody>
-                    {filteredSiteMaterials.map((row) => <tr key={`${row.work_order_id}-${row.material_id}`}>
+                    {sitePageRows.map((row) => <tr key={`${row.work_order_id}-${row.material_id}`}>
                       <td style={styles.td}><strong>{row.project_name || row.project_id}</strong><div style={styles.muted}>{row.project_id}{row.location ? ` · ${row.location}` : ""}</div></td>
                       <td style={styles.td}>{row.material_name}<div style={styles.muted}>{row.unit || "—"}</div></td>
                       <td style={styles.td}>{row.contractor_name || "—"}</td>
@@ -204,6 +232,7 @@ export default function OwnerDashboard() {
                   </tbody>
                 </table>
               </div>
+              <TablePagination page={sitePage} setPage={setSitePage} total={filteredSiteMaterials.length} />
             </section>
 
             <section style={styles.panel}>
@@ -221,7 +250,7 @@ export default function OwnerDashboard() {
                 <table style={styles.table}>
                   <thead><tr>{["Date", "Site", "Material", "Quantity consumed", "Contractor", "Work order", "Remarks"].map((h) => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
                   <tbody>
-                    {filteredTransactions.map((row) => <tr key={row.id}>
+                    {consumptionPageRows.map((row) => <tr key={row.id}>
                       <td style={styles.td}>{date(row.entry_date)}</td>
                       <td style={styles.td}>{row.project_name || row.project_id}<div style={styles.muted}>{row.project_id}</div></td>
                       <td style={styles.td}>{row.material_name} ({row.unit || "—"})</td>
@@ -234,6 +263,7 @@ export default function OwnerDashboard() {
                   </tbody>
                 </table>
               </div>
+              <TablePagination page={consumptionPage} setPage={setConsumptionPage} total={filteredTransactions.length} />
             </section>
             <p style={{ ...styles.muted, margin: "14px 2px 0", lineHeight: 1.5 }}>
               Data limitation: the current backend records shared inventory quantity, work-order material allocations and daily consumption. It does not currently record purchase receipts, inter-site transfers, returns or verified physical stock counts. Those movements must be added before this dashboard can report a complete material chain of custody.
