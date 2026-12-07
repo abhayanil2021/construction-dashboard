@@ -259,6 +259,19 @@ CREATE TABLE IF NOT EXISTS generated_work_area_progress (
 )
 """)
 
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_gwm_work_order_material
+        ON generated_work_order_materials (generated_work_order_id, material_id)
+    """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_gmc_work_order_material_date
+        ON generated_material_consumption (generated_work_order_id, material_id, entry_date)
+    """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_gmc_date_id
+        ON generated_material_consumption (entry_date, id)
+    """)
+
     conn.commit()
     conn.close()
 
@@ -4587,6 +4600,12 @@ def save_site_engineer_work_order_materials(
                 )
             normalized[material_id] = normalized.get(material_id, 0.0) + quantity
 
+        if not normalized:
+            raise HTTPException(
+                status_code=400,
+                detail="No positive material quantities were submitted. Existing saved allocations were left unchanged.",
+            )
+
         cursor.execute(
             "DELETE FROM generated_work_order_materials WHERE generated_work_order_id = ?",
             (work_order_id,),
@@ -4734,19 +4753,22 @@ def approve_generated_work_order(
                 normalized_materials.get(material_id, 0.0) + quantity
             )
 
-        cursor.execute(
-            "DELETE FROM generated_work_order_materials WHERE generated_work_order_id = ?",
-            (work_order_id,),
-        )
-        for material_id, quantity in normalized_materials.items():
+        # Empty/stale browser payloads must not erase previously saved allocations.
+        if normalized_materials:
             cursor.execute(
-                """
-                INSERT INTO generated_work_order_materials
-                    (generated_work_order_id, material_id, quantity)
-                VALUES (?, ?, ?)
-                """,
-                (work_order_id, material_id, quantity),
+                "DELETE FROM generated_work_order_materials WHERE generated_work_order_id = ?",
+                (work_order_id,),
             )
+        if normalized_materials:
+            for material_id, quantity in normalized_materials.items():
+                cursor.execute(
+                    """
+                    INSERT INTO generated_work_order_materials
+                        (generated_work_order_id, material_id, quantity)
+                    VALUES (?, ?, ?)
+                    """,
+                    (work_order_id, material_id, quantity),
+                )
 
         approved_at = datetime.now().strftime(
             "%Y-%m-%d %H:%M:%S"
