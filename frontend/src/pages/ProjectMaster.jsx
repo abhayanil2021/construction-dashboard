@@ -19,9 +19,9 @@ export default function ProjectMaster() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
 
-  const loadProjects = async () => {
+  const loadProjects = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError("");
 
       const response = await fetch(`${API_BASE}/projects`);
@@ -35,7 +35,7 @@ export default function ProjectMaster() {
       console.error("Load projects error:", err);
       setError(err.message || "Unable to load projects.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -55,10 +55,20 @@ export default function ProjectMaster() {
 const saveProject = async (event) => {
   event.preventDefault();
 
-  if (!projectId.trim() || !projectName.trim()) {
+  const savedProject = {
+    project_id: projectId.trim(),
+    project_name: projectName.trim(),
+    client_name: clientName.trim(),
+    location: location.trim(),
+    status,
+  };
+
+  if (!savedProject.project_id || !savedProject.project_name) {
     alert("Project ID and Project Name are required.");
     return;
   }
+
+  if (saving) return;
 
   try {
     setSaving(true);
@@ -66,13 +76,7 @@ const saveProject = async (event) => {
     const response = await fetch(`${API_BASE}/projects`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        project_id: projectId.trim(),
-        project_name: projectName.trim(),
-        client_name: clientName.trim(),
-        location: location.trim(),
-        status,
-      }),
+      body: JSON.stringify(savedProject),
     });
 
     const data = await response.json();
@@ -83,15 +87,17 @@ const saveProject = async (event) => {
       );
     }
 
-    // Save succeeded: close modal and clear the form
+    // Reflect the successful database write immediately. Refresh in the
+    // background so the user does not wait for a second API request.
+    setProjects((current) => [
+      ...current.filter((item) => item.project_id !== savedProject.project_id),
+      savedProject,
+    ]);
     setShowModal(false);
     resetForm();
-
-    // Refresh the project table without a page reload
-    await loadProjects();
-
     alert("Project saved successfully.");
 
+    void loadProjects({ silent: true });
   } catch (err) {
     console.error("Save project error:", err);
     alert(err.message || "Unable to save project.");
@@ -99,7 +105,6 @@ const saveProject = async (event) => {
     setSaving(false);
   }
 };
-
 
   const deleteProject = async (id) => {
     const confirmed = window.confirm(
