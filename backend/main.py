@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request
 import sqlite3
 import bcrypt
 from pydantic import BaseModel
@@ -6,6 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 import pdfplumber
 import re
 import os
+import time
+import logging
 import subprocess
 import pandas as pd
 import numpy as np
@@ -409,6 +411,32 @@ print(">>> LOADED:", __file__)
 print(">>> DATABASE:", os.path.abspath(DATABASE_PATH))
 
 app = FastAPI()
+
+logger = logging.getLogger("dashboard.performance")
+
+
+@app.middleware("http")
+async def log_slow_requests(request: Request, call_next):
+    started = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    if elapsed_ms >= 1500:
+        logger.warning(
+            "Slow API request: method=%s path=%s status=%s duration_ms=%.0f",
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+        )
+    response.headers["X-Response-Time-ms"] = f"{elapsed_ms:.0f}"
+    return response
+
+
+@app.get("/health")
+def health_check():
+    # Lightweight platform health check; intentionally does not query the database.
+    return {"status": "ok"}
+
 
 print("THIS IS THE CORRECT MAIN.PY")
 
@@ -2418,17 +2446,14 @@ def delete_project(project_id: str):
 
 @app.get("/projects")
 def get_projects():
-    print("CURRENT DIRECTORY:", os.getcwd())
-    print("DB PATH:", os.path.abspath(DATABASE_PATH))
 
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
 
     cursor = conn.cursor()
 
-    cursor.execute("SELECT * FROM project_master")
+    cursor.execute("SELECT * FROM project_master ORDER BY project_id")
     rows = cursor.fetchall()
-    print("PROJECTS:", [dict(row) for row in rows])
     projects = [dict(row) for row in rows]
 
     conn.close()
