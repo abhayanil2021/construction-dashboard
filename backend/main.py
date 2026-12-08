@@ -2400,7 +2400,6 @@ async def upload_pdf(file: UploadFile = File(...)):
                 if i + 1 < len(lines):
                     site = lines[i + 1].strip()
                 break
-    for x in lines[:10]:
 
     contractors = re.findall(
     r"([A-Za-z0-9& ]+?)\(Count wise\)",
