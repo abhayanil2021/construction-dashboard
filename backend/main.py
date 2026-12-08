@@ -5350,6 +5350,23 @@ def owner_material_overview():
         conn.close()
 
 
+def verify_site_attendance_role(request: Request, required_role: str):
+    authorization = request.headers.get("Authorization", "")
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Please sign in again.")
+    try:
+        claims = jwt.decode(
+            authorization[7:].strip(),
+            SITE_ATTENDANCE_JWT_SECRET,
+            algorithms=["HS256"]
+        )
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Attendance session expired. Please sign in again.")
+    if claims.get("role") != required_role:
+        raise HTTPException(status_code=403, detail="You do not have permission to access site attendance.")
+    return claims
+
+
 def create_site_attendance_table():
     conn = sqlite3.connect(DATABASE_PATH)
     try:
@@ -5374,12 +5391,14 @@ create_site_attendance_table()
 
 @app.post("/site-attendance/submit")
 async def submit_site_attendance(
+    request: Request,
     attendance_date: str = Form(...),
     slot: str = Form(...),
     engineer_name: str = Form(""),
     taken_at: str = Form(...),
     photo: UploadFile = File(...)
 ):
+    claims = verify_site_attendance_role(request, "site_engineer")
     if slot not in ("morning", "evening"):
         raise HTTPException(status_code=400, detail="Choose the morning or evening slot.")
 
@@ -5415,7 +5434,7 @@ async def submit_site_attendance(
         """, (
             attendance_date,
             slot,
-            engineer_name.strip()[:120],
+            str(claims.get("name") or "Site Engineer")[:120],
             taken_at,
             sqlite3.Binary(image_bytes),
             content_type
@@ -5439,7 +5458,8 @@ async def submit_site_attendance(
         conn.close()
 
 @app.get("/site-attendance")
-def get_site_attendance():
+def get_site_attendance(request: Request):
+    verify_site_attendance_role(request, "office_staff")
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     try:
@@ -5455,7 +5475,8 @@ def get_site_attendance():
         conn.close()
 
 @app.get("/site-attendance/photo/{photo_id}")
-def get_site_attendance_photo(photo_id: int):
+def get_site_attendance_photo(photo_id: int, request: Request):
+    verify_site_attendance_role(request, "office_staff")
     conn = sqlite3.connect(DATABASE_PATH)
     try:
         row = conn.execute(
