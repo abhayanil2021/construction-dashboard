@@ -57,6 +57,7 @@ export default function Login() {
         return;
       }
 
+      sessionStorage.setItem("token", data.token || "");
       sessionStorage.setItem("role", role);
       sessionStorage.setItem("name", name);
 
