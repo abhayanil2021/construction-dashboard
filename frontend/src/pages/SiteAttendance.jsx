@@ -41,8 +41,13 @@ export default function SiteAttendance() {
     setPreview(URL.createObjectURL(file));
     setUploadState("Uploading photo to office…");
 
-
+    const submittedAt = new Date();
+    const form = new FormData();
+    form.append("attendance_date", localDate(submittedAt));
     form.append("slot", slot);
+    form.append("engineer_name", sessionStorage.getItem("name") || "Site Engineer");
+    form.append("taken_at", submittedAt.toISOString());
+    form.append("photo", file);
     form.append("engineer_name", sessionStorage.getItem("name") || "Site Engineer");
 
     form.append("photo", file);
