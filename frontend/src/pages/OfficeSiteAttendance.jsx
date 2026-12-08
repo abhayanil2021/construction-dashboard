@@ -58,10 +58,6 @@ export default function OfficeSiteAttendance() {
   };
 
   const togglePhotos = async (date, slots) => {
-    if (expandedDate === date) {
-      setExpandedDate("");
-      return;
-    }
     setExpandedDate(date);
     const needed = ["morning", "evening"].map((slot) => slots[slot]).filter((record) => record && !photoUrls[record.id]);
     if (!needed.length) return;
@@ -81,6 +77,31 @@ export default function OfficeSiteAttendance() {
     }
   };
 
+  const deletePhoto = async (record) => {
+    const slotName = record.slot === "morning" ? "morning" : "evening";
+    if (!window.confirm("Delete this " + slotName + " photo? The engineer will be able to upload it again.")) return;
+    try {
+      const response = await fetch(API_BASE + "/site-attendance/" + record.id, {
+        method: "DELETE",
+        headers: authHeaders()
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || "Could not delete photo.");
+      const cachedUrl = photoUrlsRef.current[record.id];
+      if (cachedUrl) URL.revokeObjectURL(cachedUrl);
+      setPhotoUrls((current) => {
+        const next = { ...current };
+        delete next[record.id];
+        photoUrlsRef.current = next;
+        return next;
+      });
+      setRecords((current) => current.filter((item) => item.id !== record.id));
+      setError("");
+    } catch (err) {
+      setError(err.message || "Could not delete photo.");
+    }
+  };
+
   return (
     <div style={{ minHeight: "100vh", background: "#f1f5f9", fontFamily: "Inter, sans-serif" }}>
       <header style={{ background: "#0f172a", minHeight: "80px", display: "flex", alignItems: "center", padding: "0 40px", color: "white" }}>
@@ -94,10 +115,10 @@ export default function OfficeSiteAttendance() {
       <main style={{ maxWidth: "1200px", margin: "0 auto", padding: "32px" }}>
         <div style={{ fontSize: "14px", color: "#94a3b8", marginBottom: "8px" }}>Home › Office Staff › Site Attendance</div>
         <h1 style={{ fontSize: "36px", fontWeight: 700, color: "#0f172a", margin: 0 }}>Site Attendance</h1>
-        <p style={{ color: "#64748b", marginTop: "8px" }}>Daily site-team photos submitted by the engineer, organized into morning and evening slots.</p>
+
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center", margin: "24px 0" }}>
           <button onClick={() => navigate("/office")} style={{ background: "#e2e8f0", color: "#334155", border: "none", borderRadius: "8px", padding: "10px 16px", cursor: "pointer", fontWeight: 600 }}>Back to Dashboard</button>
-          <button onClick={loadAttendance} disabled={loading} style={{ background: "#2563eb", color: "white", border: "none", borderRadius: "8px", padding: "10px 16px", cursor: loading ? "wait" : "pointer", fontWeight: 600 }}>{loading ? "Refreshing…" : "Refresh Photos"}</button>
+
         </div>
         {error && <div role="alert" style={{ background: "#fee2e2", color: "#991b1b", borderRadius: "10px", padding: "14px", marginBottom: "20px" }}>{error}</div>}
         {loading && <p style={{ color: "#64748b" }}>Loading attendance records…</p>}
@@ -107,7 +128,7 @@ export default function OfficeSiteAttendance() {
           <section key={date} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "24px", boxShadow: "0 1px 2px rgba(0,0,0,0.05)", marginBottom: "24px" }}>
             <div style={{ display: "flex", gap: "16px", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
               <h2 style={{ margin: 0, fontSize: "24px", color: "#0f172a" }}>{formatDate(date)}</h2>
-              {expandedDate !== date && <button onClick={() => togglePhotos(date, slots)} style={{ background: "#2563eb", color: "white", border: "none", borderRadius: "8px", padding: "10px 16px", cursor: "pointer", fontWeight: 600 }}>View Photos</button>}
+              {expandedDate !== date && <button onClick={() => togglePhotos(date, slots)} style={{ background: "#2563eb", color: "white", border: "none", borderRadius: "8px", padding: "10px 16px", cursor: "pointer", fontWeight: "600" }}>View Photos</button>}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "20px", marginTop: "20px" }}>
               {["morning", "evening"].map((slot) => {
@@ -117,7 +138,8 @@ export default function OfficeSiteAttendance() {
                     <div style={{ padding: "14px 16px", background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
                       <div style={{ fontSize: "14px", color: "#64748b", fontWeight: 600, textTransform: "uppercase" }}>{slot} photo</div>
                       <div style={{ fontSize: "14px", color: "#0f172a", marginTop: "4px" }}>{record ? "Submitted by " + (record.engineer_name || "Site Engineer") : "Not submitted"}</div>
-                      {record && <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>Captured: {formatTime(record.taken_at)}</div>}
+                      {record && <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>Captured: {formatTime(record.taken_at)}</div>
+                      {record && <button onClick={() => deletePhoto(record)} style={{ marginTop: "10px", background: "#dc2626", color: "white", border: "none", borderRadius: "7px", padding: "7px 12px", cursor: "pointer", fontSize: "13px", fontWeight: 600 }}>Delete photo</button>}}
                     </div>
                     {expandedDate && expandedDate === date ? (
                       record && photoUrls[record.id] ? <img src={photoUrls[record.id]} alt={slot + " site attendance group"} onClick={() => setSelectedPhoto({ src: photoUrls[record.id], label: slot + " photo — " + formatDate(date) })} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelectedPhoto({ src: photoUrls[record.id], label: slot + " photo — " + formatDate(date) }); }} title="Click to view larger" style={{ width: "100%", display: "block", objectFit: "contain", maxHeight: "480px", background: "#f1f5f9", cursor: "zoom-in" }} /> :
