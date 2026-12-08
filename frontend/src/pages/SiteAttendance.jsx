@@ -14,7 +14,6 @@ export default function SiteAttendance() {
   const navigate = useNavigate();
   const [slot, setSlot] = useState("morning");
   const [uploadState, setUploadState] = useState("");
-  const [uploadedSlots, setUploadedSlots] = useState({});
   const [preview, setPreview] = useState("");
 
   useEffect(() => () => {
@@ -48,9 +47,6 @@ export default function SiteAttendance() {
     form.append("engineer_name", sessionStorage.getItem("name") || "Site Engineer");
     form.append("taken_at", submittedAt.toISOString());
     form.append("photo", file);
-    form.append("engineer_name", sessionStorage.getItem("name") || "Site Engineer");
-
-    form.append("photo", file);
 
     try {
       const response = await fetch(API_BASE + "/site-attendance/submit", {
@@ -60,7 +56,6 @@ export default function SiteAttendance() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || "Upload failed.");
-      setUploadedSlots((current) => ({ ...current, [slot]: true }));
       setUploadState("Photo uploaded.");
     } catch (error) {
       setUploadState(error.message || "Upload failed. Please try again.");
