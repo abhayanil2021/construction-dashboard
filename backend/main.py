@@ -1299,6 +1299,7 @@ def download_work_records(
                 gwo.semi_skilled_workers,
                 gwo.start_date,
                 gwo.end_date,
+                gwo.remark AS work_order_remark,
 
                 gwi.id AS item_id,
                 gwi.sl_no,
@@ -1498,9 +1499,23 @@ def download_work_records(
                 record["unit"]
             )
 
-            boq_remark = (
+            progress_remark = (
                 record["boq_remark"] or ""
             ).strip()
+            work_order_remark = (
+                record["work_order_remark"] or ""
+            ).strip()
+
+            remark_parts = []
+            if work_order_remark:
+                remark_parts.append(
+                    f"Work Order: {work_order_remark}"
+                )
+            if progress_remark:
+                remark_parts.append(
+                    f"Progress: {progress_remark}"
+                )
+            excel_remark = "\\n".join(remark_parts)
 
             sheet.append([
                 boq_no,
@@ -1514,7 +1529,7 @@ def download_work_records(
                 boq_quantity,
                 progress_date,
                 quantity_completed,
-                boq_remark
+                excel_remark
             ])
 
         sheet.freeze_panes = "A2"
