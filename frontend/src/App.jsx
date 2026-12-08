@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
+import "./App.css";
 
 import Login from "./pages/Login";
 import AdminDashboard from "./pages/AdminDashboard";
@@ -32,42 +33,13 @@ function PageNavigation() {
 
   if (location.pathname === "/login") return null;
 
-  const buttonStyle = {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "7px",
-    padding: "8px 14px",
-    border: "1px solid #cbd5e1",
-    borderRadius: "8px",
-    background: "#ffffff",
-    color: "#243247",
-    fontSize: "14px",
-    fontWeight: 600,
-    cursor: "pointer",
-    boxShadow: "0 2px 6px rgba(15, 23, 42, 0.12)",
-  };
-
   return (
-    <nav
-      data-app-global-nav="true"
-      aria-label="Page navigation"
-      style={{
-        position: "fixed",
-        top: "12px",
-        left: "12px",
-        zIndex: 2147483000,
-        display: "flex",
-        gap: "8px",
-        padding: "5px",
-        borderRadius: "10px",
-        background: "rgba(248, 250, 252, 0.96)",
-      }}
-    >
-      <button type="button" style={buttonStyle} onClick={() => navigate(-1)} title="Previous page">
-        <span aria-hidden="true">←</span> Back
+    <nav className="global-page-nav" aria-label="Page navigation">
+      <button type="button" onClick={() => navigate(-1)} aria-label="Go back" title="Go back">
+        <span aria-hidden="true">‹</span>
       </button>
-      <button type="button" style={buttonStyle} onClick={() => navigate(1)} title="Next page">
-        Forward <span aria-hidden="true">→</span>
+      <button type="button" onClick={() => navigate(1)} aria-label="Go forward" title="Go forward">
+        <span aria-hidden="true">›</span>
       </button>
     </nav>
   );
