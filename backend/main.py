@@ -2540,7 +2540,6 @@ async def upload_pdf(file: UploadFile = File(...)):
                 (int(day), month.upper())
                 for day, month in dates
             ]
-            if "Daily wages" in attendance_part:
             attendance_rows = []
             for line in attendance_part.splitlines():
                 line = re.sub(r"\s+", " ", line.strip())
