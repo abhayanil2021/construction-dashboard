@@ -2861,8 +2861,6 @@ async def upload_work_order(
         if project_match:
             pdf_project_name = project_match.group(1).strip()
 
-        if pdf_project_name:
-
         status = ""
 
         status_match = re.search(
