@@ -1,14 +1,7 @@
-import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 export default function EngineerDashboard() {
   const navigate = useNavigate();
-  const [clock, setClock] = useState(new Date());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setClock(new Date()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const handleLogout = () => {
     sessionStorage.clear();
@@ -129,9 +122,6 @@ export default function EngineerDashboard() {
           <div style={{ fontSize: "14px", color: "#64748b", marginBottom: "8px", textTransform: "uppercase", fontWeight: 600 }}>Module</div>
           <h3 style={{ margin: 0, marginBottom: "12px", fontSize: "24px", color: "#0f172a" }}>Site Attendance</h3>
           <p style={{ color: "#64748b", marginBottom: "12px" }}>Daily group photo evidence with two attendance slots.</p>
-          <div style={{ fontSize: "14px", fontWeight: 600, color: "#2563eb", marginBottom: "16px", fontVariantNumeric: "tabular-nums" }}>
-            {clock.toLocaleDateString()} · {clock.toLocaleTimeString()}
-          </div>
           <button onClick={() => navigate("/engineer/site-attendance")} style={{ background: "#2563eb", color: "white", border: "none", borderRadius: "8px", padding: "12px 20px", cursor: "pointer", fontWeight: 600 }}>Open Module</button>
         </div>
 
