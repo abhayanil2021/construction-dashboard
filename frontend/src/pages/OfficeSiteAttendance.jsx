@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
@@ -11,10 +11,11 @@ export default function OfficeSiteAttendance() {
   const [error, setError] = useState("");
   const [expandedDate, setExpandedDate] = useState("");
   const [photoUrls, setPhotoUrls] = useState({});
+  const photoUrlsRef = useRef({});
 
   useEffect(() => () => {
-    Object.values(photoUrls).forEach((url) => URL.revokeObjectURL(url));
-  }, [photoUrls]);
+    Object.values(photoUrlsRef.current).forEach((url) => URL.revokeObjectURL(url));
+  }, []);
 
   const loadAttendance = async () => {
     setLoading(true);
@@ -65,7 +66,11 @@ export default function OfficeSiteAttendance() {
         if (!response.ok) throw new Error("Could not retrieve one of the attendance photos.");
         return [record.id, URL.createObjectURL(await response.blob())];
       }));
-      setPhotoUrls((current) => ({ ...current, ...Object.fromEntries(results) }));
+      setPhotoUrls((current) => {
+        const merged = { ...current, ...Object.fromEntries(results) };
+        photoUrlsRef.current = merged;
+        return merged;
+      });
     } catch (err) {
       setError(err.message || "Could not load photos.");
     }
