@@ -11,6 +11,7 @@ export default function OfficeSiteAttendance() {
   const [error, setError] = useState("");
   const [expandedDate, setExpandedDate] = useState("");
   const [photoUrls, setPhotoUrls] = useState({});
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
   const photoUrlsRef = useRef({});
 
   useEffect(() => () => {
@@ -106,7 +107,7 @@ export default function OfficeSiteAttendance() {
           <section key={date} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "24px", boxShadow: "0 1px 2px rgba(0,0,0,0.05)", marginBottom: "24px" }}>
             <div style={{ display: "flex", gap: "16px", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
               <h2 style={{ margin: 0, fontSize: "24px", color: "#0f172a" }}>{formatDate(date)}</h2>
-              <button onClick={() => togglePhotos(date, slots)} style={{ background: "#2563eb", color: "white", border: "none", borderRadius: "8px", padding: "10px 16px", cursor: "pointer", fontWeight: 600 }}>{expandedDate === date ? "Hide Photos" : "View Photos"}</button>
+              {expandedDate !== date && <button onClick={() => togglePhotos(date, slots)} style={{ background: "#2563eb", color: "white", border: "none", borderRadius: "8px", padding: "10px 16px", cursor: "pointer", fontWeight: 600 }}>View Photos</button>}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "20px", marginTop: "20px" }}>
               {["morning", "evening"].map((slot) => {
@@ -119,9 +120,9 @@ export default function OfficeSiteAttendance() {
                       {record && <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>Captured: {formatTime(record.taken_at)}</div>}
                     </div>
                     {expandedDate && expandedDate === date ? (
-                      record && photoUrls[record.id] ? <img src={photoUrls[record.id]} alt={slot + " site attendance group"} style={{ width: "100%", display: "block", objectFit: "contain", maxHeight: "480px", background: "#f1f5f9" }} /> :
+                      record && photoUrls[record.id] ? <img src={photoUrls[record.id]} alt={slot + " site attendance group"} onClick={() => setSelectedPhoto({ src: photoUrls[record.id], label: slot + " photo — " + formatDate(date) })} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelectedPhoto({ src: photoUrls[record.id], label: slot + " photo — " + formatDate(date) }); }} title="Click to view larger" style={{ width: "100%", display: "block", objectFit: "contain", maxHeight: "480px", background: "#f1f5f9", cursor: "zoom-in" }} /> :
                       <div style={{ minHeight: "180px", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", background: "#fafafa" }}>{record ? "Loading photo…" : "Awaiting photo"}</div>
-                    ) : <div style={{ minHeight: "120px", display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b", background: "#fafafa" }}>{record ? "Photo stored — select View Photos" : "Awaiting photo"}</div>}
+                    ) : <div style={{ minHeight: "120px", display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b", background: "#fafafa" }}>{record ? "Photo available" : "Awaiting photo"}</div>}
                   </div>
                 );
               })}
@@ -129,6 +130,13 @@ export default function OfficeSiteAttendance() {
           </section>
         ))}
       </main>
+      {selectedPhoto && (
+        <div onClick={() => setSelectedPhoto(null)} role="presentation" style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15, 23, 42, 0.88)", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", cursor: "zoom-out" }}>
+          <button onClick={() => setSelectedPhoto(null)} aria-label="Close photo" style={{ position: "absolute", top: "20px", right: "24px", border: "none", borderRadius: "8px", background: "white", color: "#0f172a", padding: "10px 14px", fontSize: "20px", cursor: "pointer" }}>×</button>
+          <div style={{ color: "white", position: "absolute", top: "24px", left: "24px", fontWeight: 600 }}>{selectedPhoto.label}</div>
+          <img src={selectedPhoto.src} alt={selectedPhoto.label} onClick={(event) => event.stopPropagation()} style={{ maxWidth: "95vw", maxHeight: "88vh", objectFit: "contain", borderRadius: "8px", cursor: "default" }} />
+        </div>
+      )}
     </div>
   );
 }
