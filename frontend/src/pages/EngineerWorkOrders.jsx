@@ -1652,25 +1652,7 @@ export default function EngineerWorkOrders() {
                                     >
                                         📦 Material Consumption →
                                     </button>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                navigate(
-                                                    `/work-orders/${workOrder.project_id}/${workOrder.id}/area-management`
-                                                )
-                                            }
-                                            style={{
-                                                padding: "12px 20px",
-                                                background: "#0f766e",
-                                                color: "#fff",
-                                                border: "none",
-                                                borderRadius: "7px",
-                                                cursor: "pointer",
-                                                fontWeight: 600,
-                                            }}
-                                        >
-                                            📐 Manage Area →
-                                        </button>
+
                                     </div>
                                 </div>
                             ))}
