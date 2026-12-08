@@ -30,32 +30,44 @@ function PageNavigation() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  if (location.pathname === "/login") {
-    return null;
-  }
+  if (location.pathname === "/login") return null;
+
+  const buttonStyle = {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "7px",
+    padding: "8px 14px",
+    border: "1px solid #cbd5e1",
+    borderRadius: "8px",
+    background: "#ffffff",
+    color: "#243247",
+    fontSize: "14px",
+    fontWeight: 600,
+    cursor: "pointer",
+    boxShadow: "0 2px 6px rgba(15, 23, 42, 0.12)",
+  };
 
   return (
-    <nav className="page-navigation" aria-label="Page navigation">
-      <button
-        type="button"
-        className="page-navigation-button"
-        onClick={() => navigate(-1)}
-        disabled={window.history.length <= 1}
-        aria-label="Go to previous page"
-        title="Previous page"
-      >
-        <span aria-hidden="true">←</span>
-        <span>Back</span>
+    <nav
+      data-app-global-nav="true"
+      aria-label="Page navigation"
+      style={{
+        position: "fixed",
+        top: "12px",
+        left: "12px",
+        zIndex: 2147483000,
+        display: "flex",
+        gap: "8px",
+        padding: "5px",
+        borderRadius: "10px",
+        background: "rgba(248, 250, 252, 0.96)",
+      }}
+    >
+      <button type="button" style={buttonStyle} onClick={() => navigate(-1)} title="Previous page">
+        <span aria-hidden="true">←</span> Back
       </button>
-      <button
-        type="button"
-        className="page-navigation-button"
-        onClick={() => navigate(1)}
-        aria-label="Go to next page"
-        title="Next page"
-      >
-        <span>Forward</span>
-        <span aria-hidden="true">→</span>
+      <button type="button" style={buttonStyle} onClick={() => navigate(1)} title="Next page">
+        Forward <span aria-hidden="true">→</span>
       </button>
     </nav>
   );
