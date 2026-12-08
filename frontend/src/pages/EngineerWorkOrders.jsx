@@ -793,16 +793,7 @@ export default function EngineerWorkOrders() {
                                 </p>
                             </div>
 
-                            <div>
-                                <strong>Negotiated Rate</strong>
-                                <p>
-                                    ₹
-                                    {Number(
-                                        selectedWorkOrder.rate || 0
-                                    ).toLocaleString("en-IN")}
-                                </p>
-                            </div>
-                        </div>
+                                        </div>
 
                         {/* BOQ ITEMS */}
                         <div
@@ -837,7 +828,7 @@ export default function EngineerWorkOrders() {
                                         <th
                                             style={{
                                                 ...thStyle,
-                                                width: "8%",
+                                                width: "7%",
                                                 textAlign: "center",
                                             }}
                                         >
@@ -846,7 +837,7 @@ export default function EngineerWorkOrders() {
                                         <th
                                             style={{
                                                 ...thStyle,
-                                                width: "52%",
+                                                width: "40%",
                                             }}
                                         >
                                             Description
@@ -864,11 +855,20 @@ export default function EngineerWorkOrders() {
                                         <th
                                             style={{
                                                 ...thStyle,
-                                                width: "15%",
+                                                width: "17%",
                                                 textAlign: "center",
                                             }}
                                         >
-                                            BOQ Rate
+                                            Negotiated Rate
+                                        </th>
+                                        <th
+                                            style={{
+                                                ...thStyle,
+                                                width: "18%",
+                                                textAlign: "center",
+                                            }}
+                                        >
+                                            Approved Rate
                                         </th>
                                     </tr>
                                 </thead>
@@ -940,15 +940,15 @@ export default function EngineerWorkOrders() {
                                                             textAlign: "center",
                                                         }}
                                                     >
-                                                        ₹
-                                                        {Number(
-                                                            item.boq_rate || 0
-                                                        ).toLocaleString(
-                                                            "en-IN",
-                                                            {
-                                                                maximumFractionDigits: 2,
-                                                            }
-                                                        )}
+                                                        ₹{Number(item.negotiable_rate ?? item.negotiated_rate ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                                                    </td>
+                                                    <td
+                                                        style={{
+                                                            ...tdStyle,
+                                                            textAlign: "center",
+                                                        }}
+                                                    >
+                                                        ₹{Number(item.approved_rate ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
                                                     </td>
                                                 </tr>
                                             )
@@ -1399,13 +1399,12 @@ export default function EngineerWorkOrders() {
                     ← Dashboard
                 </button>
 
-                <h1 style={{ marginTop: "25px" }}>
+                <h1 style={{ marginTop: "25px", marginBottom: "10px", fontSize: "32px", lineHeight: 1.2, fontWeight: 700, letterSpacing: "-0.6px", color: "#0f172a" }}>
                     Pending Work Orders
                 </h1>
 
-                <p style={{ color: "#64748b" }}>
-                    Work orders generated by office staff and waiting for your
-                    approval.
+                <p style={{ color: "#64748b", fontSize: "16px", lineHeight: 1.5, marginTop: 0, marginBottom: "22px" }}>
+                    Review and approve work orders submitted by office staff.
                 </p>
 
                 {workOrders.length === 0 ? (
@@ -1447,7 +1446,7 @@ export default function EngineerWorkOrders() {
                                     }}
                                 >
                                     <div>
-                                        <h2 style={{ margin: 0 }}>
+                                        <h2 style={{ margin: 0, fontSize: "21px", lineHeight: 1.3, fontWeight: 650, color: "#1e293b" }}>
                                             Work Order #{workOrder.id}
                                         </h2>
 
@@ -1477,39 +1476,36 @@ export default function EngineerWorkOrders() {
                                     style={{
                                         display: "grid",
                                         gridTemplateColumns:
-                                            "repeat(4, minmax(0, 1fr))",
-                                        gap: "20px",
-                                        marginTop: "20px",
+                                            "repeat(auto-fit, minmax(160px, 1fr))",
+                                        gap: "16px",
+                                        marginTop: "22px",
                                     }}
                                 >
                                     <div>
-                                        <strong>Contractor</strong>
-                                        <p>
+                                        <strong style={{ color: "#64748b", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.06em" }}>Contractor</strong>
+                                        <p style={{ margin: "6px 0 0", color: "#1e293b", fontSize: "15px", fontWeight: 600 }}>
                                             {workOrder.contractor_name || "-"}
                                         </p>
                                     </div>
 
                                     <div>
-                                        <strong>Start Date</strong>
-                                        <p>
+                                        <strong style={{ color: "#64748b", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.06em" }}>Start Date</strong>
+                                        <p style={{ margin: "6px 0 0", color: "#1e293b", fontSize: "15px" }}>
                                             {workOrder.start_date || "-"}
                                         </p>
                                     </div>
 
                                     <div>
-                                        <strong>End Date</strong>
-                                        <p>
+                                        <strong style={{ color: "#64748b", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.06em" }}>End Date</strong>
+                                        <p style={{ margin: "6px 0 0", color: "#1e293b", fontSize: "15px" }}>
                                             {workOrder.end_date || "-"}
                                         </p>
                                     </div>
 
                                     <div>
-                                        <strong>Rate</strong>
-                                        <p>
-                                            ₹
-                                            {Number(
-                                                workOrder.rate || 0
-                                            ).toLocaleString("en-IN")}
+                                        <strong style={{ color: "#64748b", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.06em" }}>Work Order Value</strong>
+                                        <p style={{ margin: "6px 0 0", color: "#1e293b", fontSize: "15px", fontWeight: 600 }}>
+                                            ₹{Number(workOrder.rate || 0).toLocaleString("en-IN")}
                                         </p>
                                     </div>
                                 </div>
@@ -1568,8 +1564,8 @@ export default function EngineerWorkOrders() {
                         border: "1px solid #e2e8f0",
                     }}
                 >
-                    <h1 style={{ marginTop: 0 }}>Approved Work Orders</h1>
-                    <p style={{ color: "#64748b" }}>
+                    <h1 style={{ marginTop: 0, marginBottom: "10px", fontSize: "30px", lineHeight: 1.2, fontWeight: 700, letterSpacing: "-0.5px", color: "#0f172a" }}>Approved Work Orders</h1>
+                    <p style={{ color: "#64748b", fontSize: "15px", lineHeight: 1.5, marginTop: 0, marginBottom: "20px" }}>
                         Material consumption is available only after a work order is approved.
                     </p>
 
@@ -1594,10 +1590,10 @@ export default function EngineerWorkOrders() {
                                     }}
                                 >
                                     <div>
-                                        <h3 style={{ margin: "0 0 8px" }}>
+                                        <h3 style={{ margin: "0 0 8px", fontSize: "19px", lineHeight: 1.3, fontWeight: 650, color: "#1e293b" }}>
                                             Work Order #{workOrder.id}
                                         </h3>
-                                        <div style={{ color: "#64748b" }}>
+                                        <div style={{ color: "#64748b", fontSize: "14px", lineHeight: 1.5 }}>
                                             Project: {workOrder.project_id || "-"}
                                             {" · "}Contractor: {workOrder.contractor_name || "-"}
                                         </div>
