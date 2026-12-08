@@ -1,6 +1,8 @@
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 import sqlite3
 import bcrypt
+import jwt
+import secrets
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 import pdfplumber
@@ -12,10 +14,11 @@ import pandas as pd
 import numpy as np
 from openpyxl import Workbook
 from openpyxl.styles import Font, Alignment
-from datetime import datetime
+from datetime import datetime, timedelta
 from fastapi.responses import FileResponse, Response
 import shutil
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+SITE_ATTENDANCE_JWT_SECRET = os.getenv('JWT_SECRET') or secrets.token_urlsafe(48)
 DATABASE_PATH = os.path.join(
     BASE_DIR,
     "..",
