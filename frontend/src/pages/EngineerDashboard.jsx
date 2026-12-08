@@ -121,7 +121,7 @@ export default function EngineerDashboard() {
         <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "24px", boxShadow: "0 1px 2px rgba(0,0,0,0.05)" }}>
           <div style={{ fontSize: "14px", color: "#64748b", marginBottom: "8px", textTransform: "uppercase", fontWeight: 600 }}>Module</div>
           <h3 style={{ margin: 0, marginBottom: "12px", fontSize: "24px", color: "#0f172a" }}>Site Attendance</h3>
-          <p style={{ color: "#64748b", marginBottom: "12px" }}>Daily group photo evidence with two attendance slots.</p>
+          <p style={{ color: "#64748b", marginBottom: "12px" }}>Two daily site-photo slots.</p>
           <button onClick={() => navigate("/engineer/site-attendance")} style={{ background: "#2563eb", color: "white", border: "none", borderRadius: "8px", padding: "12px 20px", cursor: "pointer", fontWeight: 600 }}>Open Module</button>
         </div>
 
