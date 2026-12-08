@@ -17,8 +17,8 @@ export default function OfficeSiteAttendance() {
     Object.values(photoUrlsRef.current).forEach((url) => URL.revokeObjectURL(url));
   }, []);
 
-  const loadAttendance = async () => {
-    setLoading(true);
+  const loadAttendance = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError("");
     try {
       const response = await fetch(API_BASE + "/site-attendance", { headers: authHeaders() });
@@ -27,13 +27,13 @@ export default function OfficeSiteAttendance() {
     } catch (err) {
       setError(err.message || "Unable to connect to the server.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadAttendance();
-    const refreshTimer = window.setInterval(loadAttendance, 30000);
+    const refreshTimer = window.setInterval(() => loadAttendance(true), 30000);
     return () => window.clearInterval(refreshTimer);
   }, []);
 
