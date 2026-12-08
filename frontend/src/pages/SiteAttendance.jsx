@@ -91,7 +91,7 @@ export default function SiteAttendance() {
             {["morning", "evening"].map((item) => (
               <button key={item} type="button" onClick={() => setSlot(item)} style={{ textAlign: "left", border: slot === item ? "2px solid #2563eb" : "1px solid #e2e8f0", background: slot === item ? "#eff6ff" : "#fff", borderRadius: "12px", padding: "16px", cursor: "pointer", color: "#0f172a" }}>
                 <div style={{ fontSize: "14px", color: "#64748b", fontWeight: 600, marginBottom: "6px" }}>{item === "morning" ? "MORNING SLOT" : "EVENING SLOT"}</div>
-                <div style={{ fontSize: "20px", fontWeight: 700 }}>{item === "morning" ? "Morning" : "Evening"}</div>
+                <div style={{ fontSize: "20px", fontWeight: 700, display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap" }}><span>{item === "morning" ? "Morning" : "Evening"}</span><span style={{ fontSize: "14px", fontWeight: 600, color: "#64748b" }}>{item === "morning" ? "8:45–9:30 AM" : "5:00–6:00 PM"}</span></div>
               </button>
             ))}
           </div>
