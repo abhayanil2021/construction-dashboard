@@ -23,6 +23,8 @@ import AreaManagement from "./pages/AreaManagement";
 import GenerateWorkOrder from "./pages/GenerateWorkOrder";
 import EngineerMaterialConsumption from "./pages/EngineerMaterialConsumption";
 import OfficeWorkRecords from "./pages/OfficeWorkRecords";
+import SiteAttendance from "./pages/SiteAttendance";
+import OfficeSiteAttendance from "./pages/OfficeSiteAttendance";
 
 function App() {
   return (
@@ -38,6 +40,8 @@ function App() {
           <Route path="/office" element={<ProtectedRoute allowedRole="office_staff"><OfficeDashboard /></ProtectedRoute>} />
 
           <Route path="/office/work-records" element={<ProtectedRoute allowedRole="office_staff"><OfficeWorkRecords /></ProtectedRoute>} />
+          <Route path="/engineer/site-attendance" element={<ProtectedRoute allowedRole="site_engineer"><SiteAttendance /></ProtectedRoute>} />
+          <Route path="/office/site-attendance" element={<ProtectedRoute allowedRole="office_staff"><OfficeSiteAttendance /></ProtectedRoute>} />
           <Route path="/project-master" element={<ProtectedRoute allowedRole="office_staff"><ProjectMaster /></ProtectedRoute>} />
           <Route path="/work-orders/:projectId/generate" element={<ProtectedRoute allowedRole="office_staff"><GenerateWorkOrder /></ProtectedRoute>} />
           <Route path="/engineer/material-consumption" element={<ProtectedRoute allowedRole="site_engineer"><EngineerMaterialConsumption /></ProtectedRoute>} />
