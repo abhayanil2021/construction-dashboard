@@ -13,7 +13,7 @@ import numpy as np
 from openpyxl import Workbook
 from openpyxl.styles import Font, Alignment
 from datetime import datetime
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 import shutil
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATABASE_PATH = os.path.join(
@@ -5332,5 +5332,128 @@ def owner_material_overview():
             )
         )
 
+    finally:
+        conn.close()
+
+
+def create_site_attendance_table():
+    conn = sqlite3.connect(DATABASE_PATH)
+    try:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS site_attendance (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                attendance_date TEXT NOT NULL,
+                slot TEXT NOT NULL CHECK(slot IN ('morning', 'evening')),
+                engineer_name TEXT NOT NULL DEFAULT '',
+                taken_at TEXT NOT NULL,
+                photo_data BLOB NOT NULL,
+                content_type TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(attendance_date, slot)
+            )
+        """)
+        conn.commit()
+    finally:
+        conn.close()
+
+create_site_attendance_table()
+
+@app.post("/site-attendance/submit")
+async def submit_site_attendance(
+    attendance_date: str = Form(...),
+    slot: str = Form(...),
+    engineer_name: str = Form(""),
+    taken_at: str = Form(...),
+    photo: UploadFile = File(...)
+):
+    if slot not in ("morning", "evening"):
+        raise HTTPException(status_code=400, detail="Choose the morning or evening slot.")
+
+    try:
+        datetime.strptime(attendance_date, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Attendance date must use YYYY-MM-DD.")
+
+    content_type = (photo.content_type or "").lower()
+    if not content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Please upload an image.")
+
+    image_bytes = await photo.read()
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="The selected photo is empty.")
+    if len(image_bytes) > 12 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Photo must be 12 MB or smaller.")
+
+    conn = sqlite3.connect(DATABASE_PATH)
+    try:
+        conn.execute("""
+            INSERT INTO site_attendance (
+                attendance_date, slot, engineer_name, taken_at,
+                photo_data, content_type
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(attendance_date, slot) DO UPDATE SET
+                engineer_name = excluded.engineer_name,
+                taken_at = excluded.taken_at,
+                photo_data = excluded.photo_data,
+                content_type = excluded.content_type,
+                created_at = CURRENT_TIMESTAMP
+        """, (
+            attendance_date,
+            slot,
+            engineer_name.strip()[:120],
+            taken_at,
+            sqlite3.Binary(image_bytes),
+            content_type
+        ))
+        conn.commit()
+        row = conn.execute(
+            "SELECT id FROM site_attendance WHERE attendance_date = ? AND slot = ?",
+            (attendance_date, slot)
+        ).fetchone()
+        return {
+            "success": True,
+            "message": "Attendance photo uploaded to the office dashboard.",
+            "id": row[0],
+            "attendance_date": attendance_date,
+            "slot": slot
+        }
+    except sqlite3.Error as error:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail="Could not save the attendance photo.")
+    finally:
+        conn.close()
+
+@app.get("/site-attendance")
+def get_site_attendance():
+    conn = sqlite3.connect(DATABASE_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute("""
+            SELECT id, attendance_date, slot, engineer_name, taken_at, created_at
+            FROM site_attendance
+            ORDER BY attendance_date DESC, slot
+        """).fetchall()
+        return [dict(row) for row in rows]
+    except sqlite3.Error:
+        raise HTTPException(status_code=500, detail="Could not load site attendance.")
+    finally:
+        conn.close()
+
+@app.get("/site-attendance/photo/{photo_id}")
+def get_site_attendance_photo(photo_id: int):
+    conn = sqlite3.connect(DATABASE_PATH)
+    try:
+        row = conn.execute(
+            "SELECT photo_data, content_type FROM site_attendance WHERE id = ?",
+            (photo_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Attendance photo not found.")
+        return Response(
+            content=row[0],
+            media_type=row[1],
+            headers={"Cache-Control": "private, no-store"}
+        )
     finally:
         conn.close()
