@@ -5470,6 +5470,23 @@ def get_site_attendance(request: Request):
     finally:
         conn.close()
 
+@app.delete("/site-attendance/{photo_id}")
+def delete_site_attendance_photo(photo_id: int, request: Request):
+    verify_site_attendance_role(request, "office_staff")
+    conn = sqlite3.connect(DATABASE_PATH)
+    try:
+        cursor = conn.execute("DELETE FROM site_attendance WHERE id = ?", (photo_id,))
+        conn.commit()
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Attendance photo not found.")
+        return {"success": True, "message": "Attendance photo deleted. The engineer can submit this slot again."}
+    except sqlite3.Error:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail="Could not delete the attendance photo.")
+    finally:
+        conn.close()
+
+
 @app.get("/site-attendance/photo/{photo_id}")
 def get_site_attendance_photo(photo_id: int, request: Request):
     verify_site_attendance_role(request, "office_staff")

@@ -151,6 +151,8 @@ export default function OfficeDashboard() {
   <p
     style={{
       color: "#64748b",
+      fontSize: "15px",
+      lineHeight: "1.4",
       marginBottom: "20px",
     }}
   >
@@ -261,8 +263,8 @@ export default function OfficeDashboard() {
     <p
         style={{
             color: "#64748b",
-            fontSize: "18px",
-            lineHeight: "1.5",
+            fontSize: "15px",
+            lineHeight: "1.4",
             marginBottom: "25px",
         }}
     >
