@@ -138,8 +138,8 @@ export default function OfficeSiteAttendance() {
                     <div style={{ padding: "14px 16px", background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
                       <div style={{ fontSize: "14px", color: "#64748b", fontWeight: 600, textTransform: "uppercase" }}>{slot} photo</div>
                       <div style={{ fontSize: "14px", color: "#0f172a", marginTop: "4px" }}>{record ? "Submitted by " + (record.engineer_name || "Site Engineer") : "Not submitted"}</div>
-                      {record && <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>Captured: {formatTime(record.taken_at)}</div>
-                      {record && <button onClick={() => deletePhoto(record)} style={{ marginTop: "10px", background: "#dc2626", color: "white", border: "none", borderRadius: "7px", padding: "7px 12px", cursor: "pointer", fontSize: "13px", fontWeight: 600 }}>Delete photo</button>}}
+                      {record && <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>Captured: {formatTime(record.taken_at)}</div>}
+                      {record && <button onClick={() => deletePhoto(record)} style={{ marginTop: "10px", background: "#dc2626", color: "white", border: "none", borderRadius: "7px", padding: "7px 12px", cursor: "pointer", fontSize: "13px", fontWeight: 600 }}>Delete photo</button>}
                     </div>
                     {expandedDate && expandedDate === date ? (
                       record && photoUrls[record.id] ? <img src={photoUrls[record.id]} alt={slot + " site attendance group"} onClick={() => setSelectedPhoto({ src: photoUrls[record.id], label: slot + " photo — " + formatDate(date) })} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelectedPhoto({ src: photoUrls[record.id], label: slot + " photo — " + formatDate(date) }); }} title="Click to view larger" style={{ width: "100%", display: "block", objectFit: "contain", maxHeight: "480px", background: "#f1f5f9", cursor: "zoom-in" }} /> :
