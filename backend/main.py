@@ -4932,10 +4932,21 @@ def login(data: LoginRequest):
             status_code=401,
             detail="Invalid credentials"
         )
+    token = jwt.encode(
+        {
+            "sub": data.user_id,
+            "name": name,
+            "role": role,
+            "exp": datetime.utcnow() + timedelta(hours=12)
+        },
+        SITE_ATTENDANCE_JWT_SECRET,
+        algorithm="HS256"
+    )
     return {
             "success": True,
             "name": name,
-            "role": role
+            "role": role,
+            "token": token
     }
 
 @app.get("/materials")
