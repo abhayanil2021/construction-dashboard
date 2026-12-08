@@ -1515,7 +1515,7 @@ def download_work_records(
                 remark_parts.append(
                     f"Progress: {progress_remark}"
                 )
-            excel_remark = "\\n".join(remark_parts)
+            excel_remark = "\n".join(remark_parts)
 
             sheet.append([
                 boq_no,
