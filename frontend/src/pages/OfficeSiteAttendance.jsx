@@ -2,19 +2,26 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+const authHeaders = () => ({ Authorization: "Bearer " + (sessionStorage.getItem("token") || "") });
 
 export default function OfficeSiteAttendance() {
   const navigate = useNavigate();
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [expandedDate, setExpandedDate] = useState("");
+  const [photoUrls, setPhotoUrls] = useState({});
+
+  useEffect(() => () => {
+    Object.values(photoUrls).forEach((url) => URL.revokeObjectURL(url));
+  }, [photoUrls]);
 
   const loadAttendance = async () => {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(API_BASE + "/site-attendance");
-      if (!response.ok) throw new Error("Could not load attendance photos.");
+      const response = await fetch(API_BASE + "/site-attendance", { headers: authHeaders() });
+      if (!response.ok) throw new Error(response.status === 401 ? "Your session expired. Please sign in again." : "Could not load attendance photos.");
       setRecords(await response.json());
     } catch (err) {
       setError(err.message || "Unable to connect to the server.");
@@ -34,15 +41,34 @@ export default function OfficeSiteAttendance() {
     return Object.entries(grouped).sort(([a], [b]) => b.localeCompare(a));
   }, [records]);
 
-  const formatDate = (date) => {
-    const parsed = new Date(date + "T12:00:00");
-    return parsed.toLocaleDateString(undefined, { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
-  };
+  const formatDate = (date) => new Date(date + "T12:00:00").toLocaleDateString(undefined, {
+    weekday: "long", day: "2-digit", month: "long", year: "numeric"
+  });
 
   const formatTime = (value) => {
     if (!value) return "Time not recorded";
     const parsed = new Date(value);
     return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  };
+
+  const togglePhotos = async (date, slots) => {
+    if (expandedDate === date) {
+      setExpandedDate("");
+      return;
+    }
+    setExpandedDate(date);
+    const needed = ["morning", "evening"].map((slot) => slots[slot]).filter((record) => record && !photoUrls[record.id]);
+    if (!needed.length) return;
+    try {
+      const results = await Promise.all(needed.map(async (record) => {
+        const response = await fetch(API_BASE + "/site-attendance/photo/" + record.id, { headers: authHeaders() });
+        if (!response.ok) throw new Error("Could not retrieve one of the attendance photos.");
+        return [record.id, URL.createObjectURL(await response.blob())];
+      }));
+      setPhotoUrls((current) => ({ ...current, ...Object.fromEntries(results) }));
+    } catch (err) {
+      setError(err.message || "Could not load photos.");
+    }
   };
 
   return (
@@ -64,13 +90,16 @@ export default function OfficeSiteAttendance() {
           <button onClick={loadAttendance} disabled={loading} style={{ background: "#2563eb", color: "white", border: "none", borderRadius: "8px", padding: "10px 16px", cursor: loading ? "wait" : "pointer", fontWeight: 600 }}>{loading ? "Refreshing…" : "Refresh Photos"}</button>
         </div>
         {error && <div role="alert" style={{ background: "#fee2e2", color: "#991b1b", borderRadius: "10px", padding: "14px", marginBottom: "20px" }}>{error}</div>}
-        {loading && <p style={{ color: "#64748b" }}>Loading attendance photos…</p>}
+        {loading && <p style={{ color: "#64748b" }}>Loading attendance records…</p>}
         {!loading && !error && days.length === 0 && <section style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "32px", color: "#64748b" }}>No site attendance photos have been submitted yet.</section>}
 
         {!loading && days.map(([date, slots]) => (
           <section key={date} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: "16px", padding: "24px", boxShadow: "0 1px 2px rgba(0,0,0,0.05)", marginBottom: "24px" }}>
-            <h2 style={{ margin: "0 0 20px", fontSize: "24px", color: "#0f172a" }}>{formatDate(date)}</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "20px" }}>
+            <div style={{ display: "flex", gap: "16px", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
+              <h2 style={{ margin: 0, fontSize: "24px", color: "#0f172a" }}>{formatDate(date)}</h2>
+              <button onClick={() => togglePhotos(date, slots)} style={{ background: "#2563eb", color: "white", border: "none", borderRadius: "8px", padding: "10px 16px", cursor: "pointer", fontWeight: 600 }}>{expandedDate === date ? "Hide Photos" : "View Photos"}</button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "20px", marginTop: "20px" }}>
               {["morning", "evening"].map((slot) => {
                 const record = slots[slot];
                 return (
@@ -80,7 +109,10 @@ export default function OfficeSiteAttendance() {
                       <div style={{ fontSize: "14px", color: "#0f172a", marginTop: "4px" }}>{record ? "Submitted by " + (record.engineer_name || "Site Engineer") : "Not submitted"}</div>
                       {record && <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>Captured: {formatTime(record.taken_at)}</div>}
                     </div>
-                    {record ? <img src={API_BASE + "/site-attendance/photo/" + record.id} alt={slot + " site attendance group"} loading="lazy" style={{ width: "100%", display: "block", objectFit: "contain", maxHeight: "480px", background: "#f1f5f9" }} /> : <div style={{ minHeight: "180px", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", background: "#fafafa" }}>Awaiting photo</div>}
+                    {expandedDate && expandedDate === date ? (
+                      record && photoUrls[record.id] ? <img src={photoUrls[record.id]} alt={slot + " site attendance group"} style={{ width: "100%", display: "block", objectFit: "contain", maxHeight: "480px", background: "#f1f5f9" }} /> :
+                      <div style={{ minHeight: "180px", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", background: "#fafafa" }}>{record ? "Loading photo…" : "Awaiting photo"}</div>
+                    ) : <div style={{ minHeight: "120px", display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b", background: "#fafafa" }}>{record ? "Photo stored — select View Photos" : "Awaiting photo"}</div>}
                   </div>
                 );
               })}
