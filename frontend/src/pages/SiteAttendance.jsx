@@ -64,6 +64,7 @@ export default function SiteAttendance() {
     try {
       const response = await fetch(API_BASE + "/site-attendance/submit", {
         method: "POST",
+        headers: { Authorization: "Bearer " + (sessionStorage.getItem("token") || "") },
         body: form
       });
       const result = await response.json();
