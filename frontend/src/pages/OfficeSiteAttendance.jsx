@@ -31,7 +31,11 @@ export default function OfficeSiteAttendance() {
     }
   };
 
-  useEffect(() => { loadAttendance(); }, []);
+  useEffect(() => {
+    loadAttendance();
+    const refreshTimer = window.setInterval(loadAttendance, 30000);
+    return () => window.clearInterval(refreshTimer);
+  }, []);
 
   const days = useMemo(() => {
     const grouped = {};
