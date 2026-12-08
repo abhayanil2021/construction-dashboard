@@ -793,16 +793,7 @@ export default function EngineerWorkOrders() {
                                 </p>
                             </div>
 
-                            <div>
-                                <strong>Negotiated Rate</strong>
-                                <p>
-                                    ₹
-                                    {Number(
-                                        selectedWorkOrder.rate || 0
-                                    ).toLocaleString("en-IN")}
-                                </p>
-                            </div>
-                        </div>
+                                        </div>
 
                         {/* BOQ ITEMS */}
                         <div
@@ -837,7 +828,7 @@ export default function EngineerWorkOrders() {
                                         <th
                                             style={{
                                                 ...thStyle,
-                                                width: "8%",
+                                                width: "7%",
                                                 textAlign: "center",
                                             }}
                                         >
@@ -846,7 +837,7 @@ export default function EngineerWorkOrders() {
                                         <th
                                             style={{
                                                 ...thStyle,
-                                                width: "52%",
+                                                width: "40%",
                                             }}
                                         >
                                             Description
@@ -864,11 +855,20 @@ export default function EngineerWorkOrders() {
                                         <th
                                             style={{
                                                 ...thStyle,
-                                                width: "15%",
+                                                width: "17%",
                                                 textAlign: "center",
                                             }}
                                         >
-                                            BOQ Rate
+                                            Negotiated Rate
+                                        </th>
+                                        <th
+                                            style={{
+                                                ...thStyle,
+                                                width: "18%",
+                                                textAlign: "center",
+                                            }}
+                                        >
+                                            Approved Rate
                                         </th>
                                     </tr>
                                 </thead>
@@ -940,15 +940,15 @@ export default function EngineerWorkOrders() {
                                                             textAlign: "center",
                                                         }}
                                                     >
-                                                        ₹
-                                                        {Number(
-                                                            item.boq_rate || 0
-                                                        ).toLocaleString(
-                                                            "en-IN",
-                                                            {
-                                                                maximumFractionDigits: 2,
-                                                            }
-                                                        )}
+                                                        ₹{Number(item.negotiable_rate ?? item.negotiated_rate ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                                                    </td>
+                                                    <td
+                                                        style={{
+                                                            ...tdStyle,
+                                                            textAlign: "center",
+                                                        }}
+                                                    >
+                                                        ₹{Number(item.approved_rate ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
                                                     </td>
                                                 </tr>
                                             )
