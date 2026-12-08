@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-
 import {
     useNavigate,
     useParams,
@@ -14,22 +12,6 @@ export default function CreateWorkOrder() {
 
 const assignedItems =
     location.state?.selectedItems || [];
-    const [columns, setColumns] = useState([]);
-    const [boqRows, setBoqRows] = useState([]);
-      useEffect(() => {
-
-        fetch(`http://127.0.0.1:8000/boq-sheet/${projectId}/BOQ`)
-            .then(res => res.json())
-            .then(data => {
-
-                setColumns(data.columns);
-                setBoqRows(data.rows);
-
-            })
-            .catch(console.error);
-
-    }, [projectId]);
-
 
     return (
 
