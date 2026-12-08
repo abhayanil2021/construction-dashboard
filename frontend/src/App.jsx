@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import Login from "./pages/Login";
 import AdminDashboard from "./pages/AdminDashboard";
@@ -26,10 +26,46 @@ import OfficeWorkRecords from "./pages/OfficeWorkRecords";
 import SiteAttendance from "./pages/SiteAttendance";
 import OfficeSiteAttendance from "./pages/OfficeSiteAttendance";
 
+function PageNavigation() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  if (location.pathname === "/login") {
+    return null;
+  }
+
+  return (
+    <nav className="page-navigation" aria-label="Page navigation">
+      <button
+        type="button"
+        className="page-navigation-button"
+        onClick={() => navigate(-1)}
+        disabled={window.history.length <= 1}
+        aria-label="Go to previous page"
+        title="Previous page"
+      >
+        <span aria-hidden="true">←</span>
+        <span>Back</span>
+      </button>
+      <button
+        type="button"
+        className="page-navigation-button"
+        onClick={() => navigate(1)}
+        aria-label="Go to next page"
+        title="Next page"
+      >
+        <span>Forward</span>
+        <span aria-hidden="true">→</span>
+      </button>
+    </nav>
+  );
+}
+
 function App() {
   return (
     <WorkOrderProvider>
       <BrowserRouter>
+        <PageNavigation />
         <Routes>
           <Route path="/" element={<Navigate to="/login" />} />
           <Route path="/login" element={<Login />} />
