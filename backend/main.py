@@ -5414,15 +5414,28 @@ async def submit_site_attendance(
     except ValueError:
         raise HTTPException(status_code=400, detail="Attendance date must use YYYY-MM-DD.")
 
-    content_type = (photo.content_type or "").lower()
-    if not content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="Please upload an image.")
+    content_type = (photo.content_type or "").lower().split(";", 1)[0].strip()
+    allowed_types = {"image/jpeg", "image/png", "image/webp"}
+    if content_type not in allowed_types:
+        raise HTTPException(status_code=400, detail="Please upload a JPG, PNG, or WebP photo.")
 
     image_bytes = await photo.read()
     if not image_bytes:
         raise HTTPException(status_code=400, detail="The selected photo is empty.")
     if len(image_bytes) > 12 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Photo must be 12 MB or smaller.")
+
+    image_signatures = {
+        "image/jpeg": image_bytes.startswith(b"\\xff\\xd8\\xff"),
+        "image/png": image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "image/webp": (
+            len(image_bytes) >= 12
+            and image_bytes.startswith(b"RIFF")
+            and image_bytes[8:12] == b"WEBP"
+        ),
+    }
+    if not image_signatures.get(content_type, False):
+        raise HTTPException(status_code=400, detail="The file content does not match a supported photo format (JPG, PNG, or WebP).")
 
     conn = sqlite3.connect(DATABASE_PATH)
     try:
