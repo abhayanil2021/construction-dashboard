@@ -1,0 +1,60 @@
+.project-form-modal {
+  --project-modal-bg: #ffffff;
+  --project-modal-text: #172033;
+  --project-modal-label: #334155;
+  --project-modal-border: #dce2ea;
+  --project-input-bg: #ffffff;
+  --project-input-text: #111827;
+}
+
+.project-form-modal input,
+.project-form-modal select {
+  color: var(--project-input-text) !important;
+  background-color: var(--project-input-bg) !important;
+  -webkit-text-fill-color: var(--project-input-text);
+}
+
+.project-form-modal input::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+.project-form-modal input:focus,
+.project-form-modal select:focus {
+  border-color: #2563eb !important;
+  outline: 2px solid rgba(37, 99, 235, 0.16);
+  outline-offset: 1px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .project-form-modal {
+    --project-modal-bg: #1f2937;
+    --project-modal-text: #f9fafb;
+    --project-modal-label: #e5e7eb;
+    --project-modal-border: #475569;
+    --project-input-bg: #111827;
+    --project-input-text: #f9fafb;
+  }
+
+  .project-form-modal input::placeholder {
+    color: #9ca3af;
+  }
+}
+
+@media (max-width: 600px) {
+  .project-form-modal {
+    max-height: calc(100dvh - 24px) !important;
+    padding: 20px !important;
+    border-radius: 14px !important;
+  }
+
+  .project-form-modal input,
+  .project-form-modal select {
+    min-height: 46px;
+    font-size: 16px !important;
+  }
+
+  .project-form-modal button {
+    min-height: 44px;
+  }
+}

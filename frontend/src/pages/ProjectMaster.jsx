@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import API_BASE from "../config/api";
+import "../styles/ProjectMaster.css";
 
 export default function ProjectMaster() {
   const navigate = useNavigate();
@@ -276,15 +277,16 @@ const saveProject = async (event) => {
       maxWidth: "520px",
       maxHeight: "90vh",
       overflowY: "auto",
-      background: "#ffffff",
+      background: "var(--project-modal-bg, #ffffff)",
+      color: "var(--project-modal-text, #172033)",
       borderRadius: "12px",
-      border: "1px solid #dce2ea",
+      border: "1px solid var(--project-modal-border, #dce2ea)",
       padding: "26px",
       boxSizing: "border-box",
     },
     label: {
       display: "block",
-      color: "#334155",
+      color: "var(--project-modal-label, #334155)",
       fontSize: "13px",
       fontWeight: 700,
       marginBottom: "7px",
@@ -298,7 +300,10 @@ const saveProject = async (event) => {
       fontSize: "14px",
       marginBottom: "16px",
       outlineColor: "#2563eb",
-      background: "#ffffff",
+      background: "var(--project-input-bg, #ffffff)",
+      color: "var(--project-input-text, #111827)",
+      caretColor: "var(--project-input-text, #111827)",
+      colorScheme: "light dark",
     },
     secondaryButton: {
       background: "#ffffff",
@@ -473,7 +478,7 @@ const saveProject = async (event) => {
             }
           }}
         >
-          <form style={styles.modal} onSubmit={saveProject}>
+          <form className="project-form-modal" style={styles.modal} onSubmit={saveProject}>
             <div
               style={{
                 display: "flex",
@@ -482,7 +487,7 @@ const saveProject = async (event) => {
                 marginBottom: "8px",
               }}
             >
-              <h2 style={{ margin: 0, fontSize: "22px", color: "#172033" }}>
+              <h2 style={{ margin: 0, fontSize: "22px", color: "var(--project-modal-text, #172033)" }}>
                 Add New Project
               </h2>
               <button
