@@ -5,4 +5,9 @@ import path from 'path'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      exceljs: path.resolve(__dirname, 'node_modules/exceljs/dist/exceljs.min.js'),
+    },
+  },
 })
