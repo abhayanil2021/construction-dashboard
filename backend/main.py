@@ -27,43 +27,25 @@ from core.config import (
 )
 from core.database import init_db
 from core.security import verify_site_attendance_role
+from schemas.auth import LoginRequest
+from schemas.material import (
+    MaterialAllocation,
+    MaterialConsumptionRequest,
+    MaterialCreate,
+    MaterialUpdate,
+)
+from schemas.project import ProjectRequest
+from schemas.ra_bill import RABillItemUpdate, RABillRequest, UpdateRABillRequest
+from schemas.work_order import (
+    ApproveWorkOrderRequest,
+    GeneratedWorkOrderItem,
+    GeneratedWorkOrderMaterial,
+    GenerateWorkOrderRequest,
+    RejectWorkOrderRequest,
+    SiteEngineerMaterialAllocationRequest,
+)
 
 init_db()
-
-class ProjectRequest(BaseModel):
-    project_id: str
-    project_name: str
-    client_name: str
-    location: str
-    status: str
-class MaterialAllocation(BaseModel):
-    material_id: int
-    quantity: float
-
-class ApproveWorkOrderRequest(BaseModel):
-    skilled_workers: int = 0
-    unskilled_workers: int = 0
-    semi_skilled_workers: int = 0
-    remark: str = ""
-    materials: list[MaterialAllocation] = []
-class MaterialConsumptionRequest(BaseModel):
-    work_order_item_id: int
-    entry_date: str
-    work_done_qty: float
-    cement: float
-    steel: float
-    sand: float
-    aggregate: float
-    remarks: str = ""
-
-class MaterialCreate(BaseModel):
-    name: str
-class MaterialUpdate(BaseModel):
-    name: str
-    unit: str
-    quantity: float
-class RejectWorkOrderRequest(BaseModel):
-    reason: str
 
 app = FastAPI()
 
@@ -1832,22 +1814,6 @@ def get_boq_sheet(
     parsed = _boq_parse_dataframe(df)
     return attach_metadata(parsed)
 
-class LoginRequest(BaseModel):
-    user_id: str
-    password: str
-class RABillRequest(BaseModel):
-    work_order_id: int
-    bill_number: str
-    bill_date: str
-    remarks: str = ""
-class RABillItemUpdate(BaseModel):
-    id: int
-    current_qty: float
-    cumulative_qty: float
-    balance_qty: float
-    amount: float
-class UpdateRABillRequest(BaseModel):
-    items: list[RABillItemUpdate]
 def ordinal(n):
     if 10 <= n % 100 <= 20:
         suffix = "th"
@@ -2910,37 +2876,6 @@ def delete_work_order(work_order_id: int):
     return {
         "message": "Work Order deleted successfully"
     }
-class GeneratedWorkOrderItem(BaseModel):
-    sl_no: str = ""
-    boq_row_id: str = ""
-    description: str = ""
-    unit: str = ""
-    quantity: float = 0
-    boq_rate: float = 0
-    negotiable_rate: float = 0
-    approved_rate: float = 0
-    amount: float = 0
-class GeneratedWorkOrderMaterial(BaseModel):
-    material_id: int
-    quantity: float = 0
-class SiteEngineerMaterialAllocationRequest(BaseModel):
-    materials: list[GeneratedWorkOrderMaterial] = []
-
-class GenerateWorkOrderRequest(BaseModel):
-
-    project_id: str
-
-    contractor_name: str
-
-    start_date: str
-
-    end_date: str
-
-    negotiable_rate: float
-
-    approved_rate: float
-
-    items: list[GeneratedWorkOrderItem]
 
 @app.get("/site-engineer/approved-work-orders")
 def get_approved_work_orders():
