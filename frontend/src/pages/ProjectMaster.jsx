@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import API_BASE from "../config/api";
+import "../styles/ProjectMaster.css";
 
 export default function ProjectMaster() {
   const navigate = useNavigate();
