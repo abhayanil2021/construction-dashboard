@@ -25,8 +25,9 @@ export default function SiteAttendance() {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setUploadState("Please select an image file.");
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type.toLowerCase())) {
+      setUploadState("Please upload a JPG, PNG, or WebP photo.");
       event.target.value = "";
       return;
     }
@@ -98,7 +99,7 @@ export default function SiteAttendance() {
 
           <div style={{ marginTop: "20px", padding: "18px", background: "#f8fafc", borderRadius: "12px", border: "1px dashed #cbd5e1" }}>
             <label htmlFor="attendance-photo" style={{ display: "block", fontWeight: 700, color: "#0f172a", marginBottom: "10px" }}>Capture {slot === "morning" ? "morning" : "evening"} group photo</label>
-            <input id="attendance-photo" type="file" accept="image/*" capture="environment" onChange={handlePhoto} style={{ display: "block", width: "100%", fontSize: "14px" }} />
+            <input id="attendance-photo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" capture="environment" onChange={handlePhoto} style={{ display: "block", width: "100%", fontSize: "14px" }} />
             {preview && <img src={preview} alt="Selected attendance photo preview" style={{ display: "block", maxWidth: "100%", maxHeight: "360px", objectFit: "contain", marginTop: "16px", borderRadius: "10px" }} />}
             {uploadState && <p role="status" style={{ fontSize: "14px", fontWeight: 600, color: uploadState.startsWith("Uploaded") ? "#15803d" : "#475569", marginBottom: 0 }}>{uploadState}</p>}
           </div>
