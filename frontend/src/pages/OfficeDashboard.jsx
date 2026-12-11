@@ -255,6 +255,10 @@ export default function OfficeDashboard() {
     <h2
         style={{
             margin: "0 0 15px 0",
+            color: "#0f172a",
+            fontSize: "24px",
+            fontWeight: 700,
+            lineHeight: 1.25,
         }}
     >
         Work Records Excel
