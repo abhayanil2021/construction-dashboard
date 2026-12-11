@@ -38,8 +38,8 @@ async def submit_site_attendance(
         raise HTTPException(status_code=413, detail="Photo must be 12 MB or smaller.")
 
     image_signatures = {
-        "image/jpeg": image_bytes.startswith(b"\\xff\\xd8\\xff"),
-        "image/png": image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "image/jpeg": image_bytes.startswith(b"\xff\xd8\xff"),
+        "image/png": image_bytes.startswith(b"\x89PNG\r\n\x1a\n"),
         "image/webp": (
             len(image_bytes) >= 12
             and image_bytes.startswith(b"RIFF")

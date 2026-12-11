@@ -80,20 +80,12 @@ def download_work_records(
                 gwi.unit,
                 gwi.quantity AS boq_quantity,
 
-                p.id AS progress_id,
-                p.entry_date AS progress_date,
-                p.area_covered AS quantity_completed,
-                p.remarks AS boq_remark
+                gwo.remark AS work_order_remark
 
             FROM generated_work_orders gwo
 
             JOIN generated_work_order_items gwi
                 ON gwi.generated_work_order_id = gwo.id
-
-            LEFT JOIN generated_work_area_progress p
-                ON p.generated_work_order_id = gwo.id
-                AND p.generated_work_order_item_id = gwi.id
-                AND date(p.entry_date) BETWEEN ? AND ?
 
             WHERE gwo.project_id = ?
                 AND gwo.status = 'Approved'
@@ -103,12 +95,8 @@ def download_work_records(
             ORDER BY
                 date(gwo.start_date),
                 gwo.id,
-                gwi.id,
-                date(p.entry_date),
-                p.id
+                gwi.id
         """, (
-            from_date,
-            to_date,
             project_id,
             to_date,
             from_date
@@ -171,8 +159,6 @@ def download_work_records(
             "UNSKILLED",
             "SEMI-SKILLED",
             "BOQ QUANTITY",
-            "PROGRESS DATE",
-            "QUANTITY COMPLETED",
             "REMARK"
         ]
 
@@ -196,9 +182,7 @@ def download_work_records(
             "G": 12,
             "H": 18,
             "I": 20,
-            "J": 18,
-            "K": 24,
-            "L": 45
+            "J": 45
         }
 
         for column, width in column_widths.items():
@@ -263,17 +247,8 @@ def download_work_records(
                 record["unit"]
             )
 
-            progress_date = format_date(
-                record["progress_date"]
-            )
-
-            quantity_completed = format_quantity(
-                record["quantity_completed"],
-                record["unit"]
-            )
-
-            boq_remark = (
-                record["boq_remark"] or ""
+            work_order_remark = (
+                record["work_order_remark"] or ""
             ).strip()
 
             sheet.append([
@@ -286,9 +261,7 @@ def download_work_records(
                 record["unskilled_workers"] or 0,
                 record["semi_skilled_workers"] or 0,
                 boq_quantity,
-                progress_date,
-                quantity_completed,
-                boq_remark
+                work_order_remark
             ])
 
         sheet.freeze_panes = "A2"

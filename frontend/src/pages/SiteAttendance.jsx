@@ -37,6 +37,16 @@ export default function SiteAttendance() {
       return;
     }
 
+    try{
+      const bitmap = await createImageBitmap(file);
+      bitmap.close();
+    }
+    catch{
+      setUploadState("The file content does not match a supported photo format (JPG, PNG, or WebP).");
+      event.target.value = "";
+      return;
+    }
+
     if (preview) URL.revokeObjectURL(preview);
     setPreview(URL.createObjectURL(file));
     setUploadState("Uploading photo to office…");
