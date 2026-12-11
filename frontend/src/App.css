@@ -312,3 +312,245 @@
     transition: none;
   }
 }
+
+
+/* Work Records export page: responsive and system-theme aware */
+.work-records-page {
+  --wr-page: #f3f6fb;
+  --wr-card: #ffffff;
+  --wr-text: #172033;
+  --wr-muted: #64748b;
+  --wr-border: #dbe3ee;
+  --wr-field: #ffffff;
+  --wr-field-text: #172033;
+  --wr-primary: #2563eb;
+  --wr-primary-hover: #1d4ed8;
+  --wr-error-bg: #fef2f2;
+  --wr-error-text: #b42318;
+  min-height: 100vh;
+  width: 100%;
+  box-sizing: border-box;
+  padding: clamp(18px, 4vw, 44px) clamp(14px, 3vw, 32px);
+  background: var(--wr-page);
+  color: var(--wr-text);
+  color-scheme: light;
+  text-align: left;
+}
+
+.work-records-container {
+  width: min(100%, 920px);
+  margin: 0 auto;
+}
+
+.work-records-card {
+  padding: clamp(22px, 4vw, 42px);
+  background: var(--wr-card);
+  border: 1px solid var(--wr-border);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+}
+
+.work-records-header {
+  margin-bottom: 30px;
+  text-align: center;
+}
+
+.work-records-eyebrow {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: var(--wr-primary);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+
+.work-records-header h1 {
+  margin: 0 0 10px;
+  color: var(--wr-text);
+  font-size: clamp(27px, 4vw, 38px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  font-weight: 750;
+}
+
+.work-records-header p {
+  color: var(--wr-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.work-records-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-bottom: 18px;
+  padding: 8px 14px;
+  border: 1px solid var(--wr-border);
+  border-radius: 9px;
+  background: var(--wr-card);
+  color: var(--wr-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.work-records-back:hover {
+  border-color: var(--wr-primary);
+}
+
+.work-records-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.work-records-field label {
+  color: var(--wr-text);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.work-records-field select,
+.work-records-field input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1px solid var(--wr-border);
+  border-radius: 9px;
+  background: var(--wr-field);
+  color: var(--wr-field-text);
+  font: inherit;
+  font-size: 15px;
+  accent-color: var(--wr-primary);
+  color-scheme: inherit;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.work-records-field select:focus,
+.work-records-field input:focus {
+  outline: none;
+  border-color: var(--wr-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wr-primary) 18%, transparent);
+}
+
+.work-records-field select option {
+  background: var(--wr-field);
+  color: var(--wr-field-text);
+}
+
+.work-records-date-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 22px;
+}
+
+.work-records-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 30px;
+}
+
+.work-records-download {
+  min-height: 48px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--wr-primary);
+  color: #ffffff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+.work-records-download:hover:not(:disabled) {
+  background: var(--wr-primary-hover);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
+}
+
+.work-records-download:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.work-records-download:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.work-records-error {
+  margin-bottom: 22px;
+  padding: 13px 15px;
+  border: 1px solid color-mix(in srgb, var(--wr-error-text) 25%, transparent);
+  border-radius: 9px;
+  background: var(--wr-error-bg);
+  color: var(--wr-error-text);
+  font-size: 14px;
+}
+
+.work-records-loading {
+  width: min(100%, 920px);
+  margin: 40px auto;
+  color: var(--wr-muted);
+  text-align: center;
+}
+
+@media (prefers-color-scheme: dark) {
+  .work-records-page {
+    --wr-page: #0b1220;
+    --wr-card: #151f30;
+    --wr-text: #f1f5f9;
+    --wr-muted: #a7b4c7;
+    --wr-border: #344256;
+    --wr-field: #0e1726;
+    --wr-field-text: #f1f5f9;
+    --wr-primary: #3b82f6;
+    --wr-primary-hover: #60a5fa;
+    --wr-error-bg: #351d25;
+    --wr-error-text: #fca5a5;
+    color-scheme: dark;
+  }
+
+  .work-records-card {
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+  }
+}
+
+@media (max-width: 640px) {
+  .work-records-page {
+    padding: 18px 12px 28px;
+  }
+
+  .work-records-card {
+    border-radius: 12px;
+  }
+
+  .work-records-header {
+    margin-bottom: 24px;
+  }
+
+  .work-records-date-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-top: 18px;
+  }
+
+  .work-records-download {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-records-field select,
+  .work-records-field input,
+  .work-records-download {
+    transition: none;
+  }
+}
