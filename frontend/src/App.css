@@ -314,7 +314,7 @@
 }
 
 
-/* Work Records export page: responsive and system-theme aware */
+/* Work Records export page: fixed light appearance in every system theme */
 .work-records-page {
   --wr-page: #f3f6fb;
   --wr-card: #ffffff;
@@ -333,7 +333,7 @@
   padding: clamp(18px, 4vw, 44px) clamp(14px, 3vw, 32px);
   background: var(--wr-page);
   color: var(--wr-text);
-  color-scheme: light;
+  color-scheme: light !important;
   text-align: left;
 }
 
@@ -428,7 +428,7 @@
   font: inherit;
   font-size: 15px;
   accent-color: var(--wr-primary);
-  color-scheme: inherit;
+  color-scheme: light;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
@@ -500,27 +500,6 @@
   margin: 40px auto;
   color: var(--wr-muted);
   text-align: center;
-}
-
-@media (prefers-color-scheme: dark) {
-  .work-records-page {
-    --wr-page: #0b1220;
-    --wr-card: #151f30;
-    --wr-text: #f1f5f9;
-    --wr-muted: #a7b4c7;
-    --wr-border: #344256;
-    --wr-field: #0e1726;
-    --wr-field-text: #f1f5f9;
-    --wr-primary: #3b82f6;
-    --wr-primary-hover: #60a5fa;
-    --wr-error-bg: #351d25;
-    --wr-error-text: #fca5a5;
-    color-scheme: dark;
-  }
-
-  .work-records-card {
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
-  }
 }
 
 @media (max-width: 640px) {
