@@ -1,7 +1,3 @@
-    verify_admin_role(request)
-    verify_admin_role(request)
-    verify_admin_role(request)
-    verify_admin_role(request)
 import sqlite3
 from fastapi import APIRouter, Request
 
