@@ -66,15 +66,19 @@ def create_default_users():
 
     try:
         for name, user_id, password, role in users:
-            if not password:
-                raise RuntimeError(f"Missing password environment variable for {user_id}")
-
+            # Existing accounts must not depend on bootstrap passwords being
+            # present on every application restart.
             cursor.execute("""
                 SELECT id FROM users WHERE user_id = ?
             """, (user_id,))
 
             if cursor.fetchone():
                 continue
+
+            if not password:
+                raise RuntimeError(
+                    f"Missing password environment variable required to create {user_id}"
+                )
 
             password_hash = bcrypt.hashpw(
                 password.encode(),
