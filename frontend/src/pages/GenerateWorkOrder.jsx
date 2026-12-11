@@ -320,6 +320,36 @@ export default function GenerateWorkOrder() {
             });
         }
 
+        // Guard against stale or manually supplied selections as well.
+        // Normal BOQ selection now blocks rows without a valid quantity.
+        const invalidQuantityItems = selectedItems
+            .map((item, index) => {
+                const rawQuantity = getQuantity(item);
+                const unit = String(getUnit(item) || "").trim().toUpperCase();
+                const isLumpSum = ["LS", "L/S", "LUMP SUM"].includes(unit);
+                const normalized = String(rawQuantity ?? "")
+                    .replace(/,/g, "")
+                    .trim();
+                const quantity = Number(normalized);
+                const validQuantity = isLumpSum || (
+                    normalized !== "" &&
+                    !["—", "-", "–", "N/A", "NA"].includes(normalized.toUpperCase()) &&
+                    Number.isFinite(quantity) &&
+                    quantity > 0
+                );
+                return validQuantity ? null : (getSlNo(item) || index + 1);
+            })
+            .filter((value) => value !== null);
+
+        if (invalidQuantityItems.length) {
+            return setModal({
+                type: "error",
+                title: "BOQ quantity missing",
+                message:
+                    `The following BOQ rows have no valid quantity: ${invalidQuantityItems.join(", ")}. Go back to Assign BOQ Items and select only rows with a valid BOQ quantity. If the quantity is missing in the source BOQ, correct the Excel file and upload it again. Lump-sum items should use the LS unit.`,
+            });
+        }
+
         // Validate selected BOQ items and rates
         const invalidItems = selectedItems
             .map((item, index) => {
