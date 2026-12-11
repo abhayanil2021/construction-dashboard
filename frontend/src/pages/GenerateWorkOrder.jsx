@@ -262,6 +262,17 @@ export default function GenerateWorkOrder() {
     const updateRate = (key, field, value) => {
         setItemRates((prev) => ({ ...prev, [key]: { ...(prev[key] || {}), [field]: value } }));
     };
+
+    const isRateOnlyItem = (item) => {
+    const rawQuantity = getQuantity(item);
+    if (rawQuantity === "" || rawQuantity === null || rawQuantity === undefined) {
+        return true;
+    }
+    const cleanedQuantity = String(rawQuantity).replace(/,/g, "").trim();
+    const numericQuantity = Number(cleanedQuantity);
+    return !Number.isFinite(numericQuantity) || numericQuantity <= 0;
+    };
+
     
     const amountFor = (item) => {
         const amount = getBoqAmount(item);
@@ -331,7 +342,7 @@ export default function GenerateWorkOrder() {
                     .replace(/,/g, "")
                     .trim();
                 const quantity = Number(normalized);
-                const validQuantity = isLumpSum || (
+                const validQuantity = isLumpSum || isRateOnlyItem(item) || (
                     normalized !== "" &&
                     !["—", "-", "–", "N/A", "NA"].includes(normalized.toUpperCase()) &&
                     Number.isFinite(quantity) &&
@@ -395,7 +406,7 @@ export default function GenerateWorkOrder() {
                 }
 
                 if (
-                    !isLumpSum &&
+                    !isLumpSum && !isRateOnlyItem(item) &&
                     (
                         rawQuantity === "" ||
                         rawQuantity === null ||
@@ -483,11 +494,8 @@ export default function GenerateWorkOrder() {
         const itemsPayload = selectedItems.map((item, index) => {
             const key = itemKey(item, index);
             const rates = itemRates[key] || {};
-            const quantity = Number(
-                String(getQuantity(item) ?? "")
-                    .replace(/,/g, "")
-                    .trim()
-            ) || 0;
+            const isRateOnly = isRateOnlyItem(item);
+            const quantity = isRateOnly ? 0 : Number(String(getQuantity(item) ?? "").replace(/,/g, "").trim()) || 0;
 
             const negotiableRate = Number(
                 String(rates.negotiableRate ?? "")
@@ -509,7 +517,7 @@ export default function GenerateWorkOrder() {
                 boq_rate: Number(getOriginalRate(item) || 0),
                 negotiable_rate: negotiableRate,
                 approved_rate: approvedRate,
-                amount: getBoqAmount(item),
+                amount: getBoqAmount(item) ?? 0,
                 boq_row_id: getBoqRowId(item),
                 boq_line_id: getBoqRowId(item),
             };
@@ -742,6 +750,7 @@ export default function GenerateWorkOrder() {
                                     {selectedItems.map((item, index) => {
                                         const key = itemKey(item, index);
                                         const quantity = getQuantity(item);
+                                        const isRateOnly = isRateOnlyItem(item);
 
                                         return (
                                             <tr key={key}>
@@ -751,9 +760,7 @@ export default function GenerateWorkOrder() {
                                                 </td>
                                                 <td style={styles.td}>{getUnit(item) || "—"}</td>
                                                 <td style={styles.td}>
-                                                    {quantity === "" || quantity === null || quantity === undefined
-                                                        ? "—"
-                                                        : formatNumber(String(quantity).replace(/,/g, ""))}
+                                                    {isRateOnly ? "—" : formatNumber(String(quantity).replace(/,/g, ""))}
                                                 </td>
                                                 <td style={styles.td}>
                                                     <input
