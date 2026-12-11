@@ -90,6 +90,22 @@ export default function AssignBoqPage() {
         );
     };
 
+    const hasValidBoqQuantity = (row) => {
+        const unit = String(row?.Unit ?? row?.unit ?? row?.UOM ?? "")
+            .trim()
+            .toUpperCase();
+        if (["LS", "L/S", "LUMP SUM"].includes(unit)) return true;
+
+        const raw = getBoqQuantity(row);
+        if (raw === null || raw === undefined) return false;
+        const normalized = String(raw).replace(/,/g, "").trim();
+        if (!normalized || ["—", "-", "–", "N/A", "NA"].includes(normalized.toUpperCase())) {
+            return false;
+        }
+        const quantity = Number(normalized);
+        return Number.isFinite(quantity) && quantity > 0;
+    };
+
     const filteredRows = rows
         .map((row, originalIndex) => ({ row, originalIndex }))
         .filter(({ row }) =>
@@ -102,6 +118,13 @@ export default function AssignBoqPage() {
 
     const toggleSelection = (row, originalIndex, checked) => {
         if (isUsed(row)) return;
+
+        if (checked && !hasValidBoqQuantity(row)) {
+            setError(
+                `BOQ item ${getSlNo(row) || originalIndex + 1} cannot be selected because its BOQ quantity is missing or invalid. Correct the quantity in the uploaded BOQ and upload it again.`
+            );
+            return;
+        }
 
         const rowId = String(row["_boq_row_id"] || "").trim();
         if (!rowId) {
@@ -203,6 +226,8 @@ export default function AssignBoqPage() {
                         <tbody>
                             {filteredRows.map(({ row, originalIndex }) => {
                                 const locked = isUsed(row);
+                                const validQuantity = hasValidBoqQuantity(row);
+                                const cannotSelect = locked || !validQuantity;
                                 const selectedItem = selectedItems.find(
                                     (item) => item.index === originalIndex
                                 );
@@ -214,15 +239,15 @@ export default function AssignBoqPage() {
                                         style={{
                                             borderBottom: "1px solid #e5e7eb",
                                             background: locked ? "#eeeeee" : "white",
-                                            opacity: locked ? 0.38 : 1,
-                                            color: locked ? "#777" : "#111"
+                                            opacity: cannotSelect ? 0.55 : 1,
+                                            color: locked ? "#777" : !validQuantity ? "#b45309" : "#111"
                                         }}
                                     >
                                         <td style={{ textAlign: "center" }}>
                                             <input
                                                 type="checkbox"
                                                 checked={selected}
-                                                disabled={locked}
+                                                disabled={cannotSelect}
                                                 onChange={(e) =>
                                                     toggleSelection(
                                                         row,
@@ -251,9 +276,13 @@ export default function AssignBoqPage() {
                                         <td style={{
                                             textAlign: "center",
                                             fontWeight: 600,
-                                            color: locked ? "#888" : "#16803c"
+                                            color: locked ? "#888" : !validQuantity ? "#b45309" : "#16803c"
                                         }}>
-                                            {locked ? "Already Used" : "Available"}
+                                            {locked
+                                                ? "Already Used"
+                                                : !validQuantity
+                                                    ? "Missing BOQ Quantity"
+                                                    : "Available"}
                                         </td>
                                     </tr>
                                 );
