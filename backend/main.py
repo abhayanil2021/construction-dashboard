@@ -13,7 +13,7 @@ import logging
 import pandas as pd
 import numpy as np
 from openpyxl import Workbook
-from openpyxl.styles import Font, Alignment
+from openpyxl.styles import Font, Alignment, PatternFill
 from datetime import datetime, timedelta
 from fastapi.responses import FileResponse, Response
 import shutil
@@ -1402,12 +1402,30 @@ def download_work_records(
         sheet.append(headers)
 
         for cell in sheet[1]:
-            cell.font = Font(bold=True)
+            cell.font = Font(bold=True, color="000000")
+            cell.fill = PatternFill(
+                fill_type="solid",
+                fgColor="D9E2F3"
+            )
             cell.alignment = Alignment(
                 horizontal="center",
                 vertical="center",
                 wrap_text=True
             )
+
+        # Explicitly style the REMARK heading so it remains clearly visible.
+        remark_header = sheet["J1"]
+        remark_header.value = "REMARK"
+        remark_header.font = Font(bold=True, color="000000")
+        remark_header.fill = PatternFill(
+            fill_type="solid",
+            fgColor="D9E2F3"
+        )
+        remark_header.alignment = Alignment(
+            horizontal="center",
+            vertical="center",
+            wrap_text=True
+        )
 
         column_widths = {
             "A": 12,
