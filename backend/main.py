@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import logger
 from core.database import init_db
+from core.security import verify_admin_role
 from routers import auth as auth_router
 from routers import admin as admin_router
 from routers import projects as projects_router
@@ -60,8 +61,9 @@ def home():
     return {"message": "THIS IS MY EDITED BACKEND"}
 
 @app.get("/debug/routes")
-def debug_registered_routes():
-    """Temporary helper to verify which routes this app has registered."""
+def debug_registered_routes(request: Request):
+    """Admin-only helper to verify which routes this app has registered."""
+    verify_admin_role(request)
     all_routes = []
     for route in app.routes:
         if hasattr(route, "path"):
