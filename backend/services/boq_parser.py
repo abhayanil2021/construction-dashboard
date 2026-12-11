@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 from fastapi import HTTPException
 
+from core.config import UPLOAD_FOLDER
+
 def _boq_clean_text(value):
     if value is None:
         return ""
@@ -536,7 +538,7 @@ def _boq_parse_dataframe(df):
     }
 
 def _boq_project_folder(project_id: str):
-    return os.path.join("uploads", "boq", str(project_id))
+    return os.path.join(UPLOAD_FOLDER, "boq", str(project_id))
 
 def _boq_safe_filename(filename: str):
     name = os.path.basename(str(filename or "")).strip()

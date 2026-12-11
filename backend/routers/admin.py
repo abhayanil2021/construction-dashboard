@@ -1,14 +1,16 @@
 import os
 import shutil
 import sqlite3
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
-from core.config import DATABASE_PATH
+from core.config import DATABASE_PATH, UPLOAD_FOLDER
+from core.security import verify_admin_role
 
 router = APIRouter()
 
 @router.post("/admin/reset-company-data")
-def reset_company_data():
+def reset_company_data(request: Request):
+    verify_admin_role(request)
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
@@ -106,7 +108,7 @@ def reset_company_data():
     finally:
         conn.close()
 
-    boq_folder = os.path.join("uploads", "boq")
+    boq_folder = os.path.join(UPLOAD_FOLDER, "boq")
 
     try:
         if os.path.exists(boq_folder):

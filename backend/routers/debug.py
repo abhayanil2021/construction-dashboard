@@ -1,12 +1,14 @@
 import sqlite3
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from core.config import DATABASE_PATH
+from core.security import verify_admin_role
 
 router = APIRouter()
 
 @router.get("/debug/approved-work-orders")
-def debug_approved_work_orders():
+def debug_approved_work_orders(request: Request):
+    verify_admin_role(request)
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
@@ -29,7 +31,8 @@ def debug_approved_work_orders():
 
     return [dict(row) for row in rows]
 @router.get("/debug/work-order-items")
-def debug_work_order_items():
+def debug_work_order_items(request: Request):
+    verify_admin_role(request)
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
@@ -59,8 +62,10 @@ def debug_work_order_items():
 def debug_excel_records(
     project_id: str,
     from_date: str,
-    to_date: str
+    to_date: str,
+    request: Request,
 ):
+    verify_admin_role(request)
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
@@ -90,7 +95,8 @@ def debug_excel_records(
         "records": [dict(row) for row in rows]
     }
 @router.get("/debug/project-records-check")
-def project_records_check():
+def project_records_check(request: Request):
+    verify_admin_role(request)
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
@@ -113,7 +119,8 @@ def project_records_check():
 
     return [dict(row) for row in rows]
 @router.get("/debug/projects")
-def debug_projects():
+def debug_projects(request: Request):
+    verify_admin_role(request)
     conn = sqlite3.connect(DATABASE_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
