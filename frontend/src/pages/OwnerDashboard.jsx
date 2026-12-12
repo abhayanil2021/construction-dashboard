@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
@@ -22,6 +23,7 @@ const styles = {
   sectionTitle: { margin: "0 0 14px", fontSize: "17px", fontWeight: 750, color: "#172033" },
   muted: { color: "#667085", fontSize: "13px" },
 };
+
 
 const number = (value) => Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 });
 const TABLE_PAGE_SIZE = 40;
@@ -63,6 +65,9 @@ export default function OwnerDashboard() {
   const [sitePage, setSitePage] = useState(1);
   const [inventoryPage, setInventoryPage] = useState(1);
   const [consumptionPage, setConsumptionPage] = useState(1);
+  const navigate = useNavigate();
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
 
   const loadDashboard = async () => {
@@ -93,7 +98,7 @@ export default function OwnerDashboard() {
     const materialMatch = materialFilter === "all" || String(row.material_id) === materialFilter;
     const query = search.trim().toLowerCase();
     const searchMatch = !query || [
-      row.project_name, row.project_id, row.location, row.material_name, row.contractor_name, row.work_order_id, row.status
+      row.project_name, row.project_id, row.location, row.material_name, row.contractor_name, row.work_order_id, row.status, row.boq_summary
     ].some((value) => String(value ?? "").toLowerCase().includes(query));
     return projectMatch && materialMatch && searchMatch;
   }), [data, projectFilter, materialFilter, search]);
@@ -107,11 +112,15 @@ export default function OwnerDashboard() {
     const projectMatch = projectFilter === "all" || row.project_id === projectFilter;
     const materialMatch = materialFilter === "all" || String(row.material_id) === materialFilter;
     const query = search.trim().toLowerCase();
+
+    const day = String(row.entry_date || "").slice(0, 10);
+    const date = (!fromDate || day >= fromDate) && (!toDate || day <= toDate);
+
     const searchMatch = !query || [
-      row.project_name, row.project_id, row.location, row.material_name, row.contractor_name, row.remarks, row.work_order_id
+      row.project_name, row.project_id, row.location, row.material_name, row.contractor_name, row.remarks, row.work_order_id, row.boq_summary
     ].some((value) => String(value ?? "").toLowerCase().includes(query));
-    return projectMatch && materialMatch && searchMatch;
-  }), [data, projectFilter, materialFilter, search]);
+    return projectMatch && materialMatch && searchMatch && date;
+  }), [data, projectFilter, materialFilter, search, fromDate, toDate]);
 
   useEffect(() => {
     setSitePage(1);
@@ -124,19 +133,50 @@ export default function OwnerDashboard() {
   const consumptionPageRows = filteredTransactions.slice((consumptionPage - 1) * TABLE_PAGE_SIZE, consumptionPage * TABLE_PAGE_SIZE);
 
   const summary = data?.summary || {};
-
+  
   return (
     <main style={styles.page}>
       <div style={styles.shell}>
         <header style={styles.topbar}>
-          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+          <div style={{ display: "flex", gap: "14px", alignItems: "center" }}>
+            
             <div style={{ width: 48, height: 48, borderRadius: 11, background: "#2563eb", display: "grid", placeItems: "center", fontSize: 25 }}>🏗️</div>
             <div>
               <div style={{ fontSize: 21, fontWeight: 800 }}>Srusti Engineers</div>
               <div style={{ color: "#aebbd0", fontSize: 11, letterSpacing: ".12em", marginTop: 3 }}>OWNER CONTROL CENTRE</div>
             </div>
           </div>
-          <button type="button" onClick={loadDashboard} style={{ ...styles.button, background: "#fff", color: "#10182d", borderColor: "#d5deea" }}>↻ Refresh data</button>
+            
+          <div style={{ display: "flex", gap: "10px", marginLeft: "auto" }}>
+            {sessionStorage.getItem("role") === "admin" && (
+              <button 
+                type="button" 
+                onClick={() => navigate("/admin")} 
+                style={{ 
+                  ...styles.button,
+                  background: "#fff",
+                  color: "#10182d",
+                  borderColor: "#d5deea"
+                }}
+              >
+                ← Admin Dashboard
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={loadDashboard}
+              style={{ 
+                ...styles.button,
+                background: "#fff",
+                color: "#10182d",
+                borderColor: "#d5deea" 
+              }}
+            >
+                {"\u21BB"} Refresh data
+            </button>
+            
+          </div>
         </header>
 
         <div style={styles.content}>
@@ -177,6 +217,10 @@ export default function OwnerDashboard() {
                   {materialOptions.map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}
                 </select>
                 <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search site, material, contractor, WO…" style={styles.control} />
+
+                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} style={styles.control} aria-label="From Date" />
+                <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} style={styles.control} aria-label="To Date" />
+              
               </div>
             </section>
 

@@ -55,6 +55,7 @@ function App() {
           <Route path="/login" element={<Login />} />
 
           <Route path="/admin" element={<ProtectedRoute allowedRole="admin"><AdminDashboard /></ProtectedRoute>} />
+          <Route path="/admin/material-flow" element={<ProtectedRoute allowedRole="admin"><OwnerDashboard /></ProtectedRoute>} />
           <Route path="/owner" element={<ProtectedRoute allowedRole="owner"><OwnerDashboard /></ProtectedRoute>} />
           <Route path="/engineer" element={<ProtectedRoute allowedRole="site_engineer"><EngineerDashboard /></ProtectedRoute>} />
           <Route path="/office" element={<ProtectedRoute allowedRole="office_staff"><OfficeDashboard /></ProtectedRoute>} />

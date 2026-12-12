@@ -159,12 +159,48 @@ export default function AdminDashboard() {
             alignItems: "start",
           }}
         >
+
+        <section style={{ ...cardStyle, minHeight: "250px"}}>
+          <div style={{ 
+            fontSize: "12px",
+            fontWeight: 800,
+            color: "#64748b",
+            textTransform: "uppercase",
+            marginBottom: "10px" }}
+          >
+            Analytics Module
+          </div>
+
+          <h3 style={{ margin: "0 0 12px", color: "#0f172a", fontSize: "23px" }}>
+            Material Flow &amp; Usage
+          </h3>
+
+          <p style={{ color: "#64748b", lineHeight: 1.6 }}>
+            Track assigned materials, linked BOQ items, work-orders and daily site consumption.
+          </p>
+
+          <button
+          type = 'button'
+          onClick={() => navigate("/admin/material-flow")}
+          style={{
+            background: "#2563eb",
+            color: "white",
+            border: "none",
+            borderRadius: "8px",
+            padding: "12px 22px",
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+          >
+            View Material Flow
+          </button>
+        </section>
         
-          <section style={cardStyle}>
+          <section style={{ ...cardStyle, minHeight: "250px"}}>
             <div
               style={{
                 fontSize: "12px",
-                fontWeight: 700,
+                fontWeight: 800,
                 color: "#64748b",
                 textTransform: "uppercase",
                 marginBottom: "10px",
