@@ -126,7 +126,7 @@ export default function OwnerDashboard() {
     setSitePage(1);
     setInventoryPage(1);
     setConsumptionPage(1);
-  }, [projectFilter, materialFilter, search]);
+  }, [projectFilter, materialFilter, search, fromDate, toDate]);
 
   const sitePageRows = filteredSiteMaterials.slice((sitePage - 1) * TABLE_PAGE_SIZE, sitePage * TABLE_PAGE_SIZE);
   const inventoryPageRows = filteredInventory.slice((inventoryPage - 1) * TABLE_PAGE_SIZE, inventoryPage * TABLE_PAGE_SIZE);
