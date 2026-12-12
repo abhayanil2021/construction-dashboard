@@ -233,6 +233,7 @@ export default function AdminDashboard() {
                 padding: "12px 22px",
                 fontWeight: 700,
                 cursor: "pointer",
+                marginTop: "27px",
               }}
             >
               Logout

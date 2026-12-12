@@ -18,9 +18,9 @@ const styles = {
   button: { border: "1px solid #2563eb", background: "#2563eb", color: "#fff", borderRadius: "8px", padding: "10px 15px", fontWeight: 700, fontSize: "13px", cursor: "pointer" },
   tableWrap: { overflowX: "auto", width: "100%" },
   table: { width: "100%", minWidth: "850px", borderCollapse: "collapse", tableLayout: "auto", fontFamily: "Arial, Helvetica, sans-serif", fontSize: "14px", color: "#111827" },
-  th: { background: "#10182d", color: "#fff", padding: "11px 12px", border: "1px solid #d9dee7", textAlign: "left", verticalAlign: "middle", fontSize: "14px", lineHeight: 1.35, fontWeight: 700, whiteSpace: "nowrap" },
-  td: { padding: "10px 12px", border: "1px solid #d9dee7", verticalAlign: "middle", fontSize: "14px", lineHeight: 1.4, whiteSpace: "normal" },
-  sectionTitle: { margin: "0 0 14px", fontSize: "17px", fontWeight: 750, color: "#172033" },
+  th: { background: "#10182d", color: "#fff", padding: "11px 12px", border: "1px solid #d9dee7", textAlign: "center", verticalAlign: "middle", fontSize: "14px", lineHeight: 1.35, fontWeight: 700, whiteSpace: "nowrap" },
+  td: { padding: "10px 12px", border: "1px solid #d9dee7", textAlign: "center", verticalAlign: "middle", fontSize: "14px", lineHeight: 1.4, whiteSpace: "normal" },
+  sectionTitle: { margin: "0 0 14px", fontSize: "22px", fontWeight: 750, color: "#172033", textAlign: "center" },
   muted: { color: "#667085", fontSize: "13px" },
 };
 
@@ -225,12 +225,16 @@ export default function OwnerDashboard() {
             </section>
 
             <section style={{ ...styles.panel, marginBottom: 18 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
-                <div>
-                  <h2 style={styles.sectionTitle}>Central inventory</h2>
+              <div style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14, minHeight: 40 }}>
+                <div style={{ textAlign: "center" }}>
+                  <h2 style={{ ...styles.sectionTitle, marginBottom: 4 }}>Central inventory</h2>
                   <div style={styles.muted}>Current quantity in the shared materials inventory. This is not a purchase-receipt ledger.</div>
                 </div>
-                <button style={styles.button} onClick={() => downloadCsv(filteredInventory.map((m) => ({ Material: m.name, Unit: m.unit, "Available quantity": m.quantity })), "owner-central-inventory.csv")}>Export CSV</button>
+                <button style={{ ...styles.button, position: "absolute", right: 0 }} onClick={() => downloadCsv(filteredInventory.map((m) => ({ 
+                  Material: m.name,
+                  Unit: m.unit,
+                  "Available quantity": m.quantity
+                })), "owner-central-inventory.csv")}>Export CSV</button>
               </div>
               <div style={styles.tableWrap}>
                 <table style={styles.table}>
@@ -247,32 +251,42 @@ export default function OwnerDashboard() {
             </section>
 
             <section style={{ ...styles.panel, marginBottom: 18 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
-                <div>
-                  <h2 style={styles.sectionTitle}>Site-wise material flow</h2>
+              <div style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14, minHeight: 40 }}>
+                <div style={{ textAlign: "center" }}>
+                  <h2 style={{ ...styles.sectionTitle, marginBottom: 4 }}>Site-wise material flow</h2>
                   <div style={styles.muted}>Unconsumed allocation = allocated quantity minus recorded consumption. It is not a verified physical stock count.</div>
                 </div>
-                <button style={styles.button} onClick={() => downloadCsv(filteredSiteMaterials.map((r) => ({
-                  Site: r.project_name, "Project ID": r.project_id, Location: r.location, Material: r.material_name, Unit: r.unit,
-                  Contractor: r.contractor_name, "Work order": r.work_order_id, Status: r.status,
-                  Allocated: r.allocated_quantity, Consumed: r.consumed_quantity, "Unconsumed allocation": r.unconsumed_allocation
+                <button style={{ ...styles.button, position: "absolute", right: 0 }} onClick={() => downloadCsv(filteredSiteMaterials.map((r) => ({
+                  Site: r.project_name,
+                  "Project ID": r.project_id,
+                  Location: r.location,
+                  Material: r.material_name,
+                  Unit: r.unit,
+                  Contractor: r.contractor_name,
+                  "Work order": r.work_order_id,
+                  "BOQ summary": r.boq_summary || "—",
+                  Status: r.status,
+                  Allocated: r.allocated_quantity,
+                  Consumed: r.consumed_quantity,
+                  "Unconsumed allocation": r.unconsumed_allocation,
                 })), "owner-site-material-flow.csv")}>Export CSV</button>
               </div>
               <div style={styles.tableWrap}>
                 <table style={styles.table}>
-                  <thead><tr>{["Site / Project", "Material", "Contractor", "Work order", "Status", "Allocated", "Consumed", "Unconsumed allocation"].map((h) => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
+                  <thead><tr>{["Site / Project", "Material", "Contractor", "Work order", "BOQ Items Summary", "Status", "Allocated", "Consumed", "Unconsumed Allocation"].map((h) => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
                   <tbody>
                     {sitePageRows.map((row) => <tr key={`${row.work_order_id}-${row.material_id}`}>
                       <td style={styles.td}><strong>{row.project_name || row.project_id}</strong><div style={styles.muted}>{row.project_id}{row.location ? ` · ${row.location}` : ""}</div></td>
                       <td style={styles.td}>{row.material_name}<div style={styles.muted}>{row.unit || "—"}</div></td>
                       <td style={styles.td}>{row.contractor_name || "—"}</td>
                       <td style={styles.td}>WO-{row.work_order_id}</td>
+                      <td style={styles.td}>{row.boq_summary || "—"}</td>
                       <td style={styles.td}>{row.status || "—"}</td>
                       <td style={styles.td}>{number(row.allocated_quantity)}</td>
                       <td style={styles.td}>{number(row.consumed_quantity)}</td>
                       <td style={styles.td}><strong>{number(row.unconsumed_allocation)}</strong></td>
                     </tr>)}
-                    {!filteredSiteMaterials.length && <tr><td colSpan="8" style={{ ...styles.td, textAlign: "center", color: "#667085" }}>No site allocations match the selected filters.</td></tr>}
+                    {!filteredSiteMaterials.length && <tr><td colSpan="9" style={{ ...styles.td, textAlign: "center", color: "#667085" }}>No site allocations match the selected filters.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -280,19 +294,27 @@ export default function OwnerDashboard() {
             </section>
 
             <section style={styles.panel}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
-                <div>
-                  <h2 style={styles.sectionTitle}>Recent material consumption</h2>
+              <div style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14, minHeight: 40 }}>
+                <div style={{ textAlign: "center" }}>
+                  <h2 style={{ ...styles.sectionTitle, marginBottom: 4 }}>Recent material consumption</h2>
                   <div style={styles.muted}>Daily consumption entries recorded against generated work orders.</div>
                 </div>
-                <button style={styles.button} onClick={() => downloadCsv(filteredTransactions.map((r) => ({
-                  Date: r.entry_date, Site: r.project_name, "Project ID": r.project_id, Material: r.material_name, Unit: r.unit,
-                  Quantity: r.material_consumed_qty, Contractor: r.contractor_name, "Work order": r.work_order_id, Remarks: r.remarks
+                <button style={{ ...styles.button, position: "absolute", right: 0 }} onClick={() => downloadCsv(filteredTransactions.map((r) => ({
+                  Date: r.entry_date,
+                  Site: r.project_name,
+                  "Project ID": r.project_id,
+                  Material: r.material_name,
+                  Unit: r.unit,
+                  Quantity: r.material_consumed_qty,
+                  Contractor: r.contractor_name,
+                  "Work order": r.work_order_id,
+                  "BOQ summary": r.boq_summary || "—",
+                  Remarks: r.remarks
                 })), "owner-consumption-history.csv")}>Export CSV</button>
               </div>
               <div style={styles.tableWrap}>
                 <table style={styles.table}>
-                  <thead><tr>{["Date", "Site", "Material", "Quantity consumed", "Contractor", "Work order", "Remarks"].map((h) => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
+                  <thead><tr>{["Date", "Site", "Material", "Quantity consumed", "Contractor", "Work order", "BOQ Items Summary", "Remarks"].map((h) => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
                   <tbody>
                     {consumptionPageRows.map((row) => <tr key={row.id}>
                       <td style={styles.td}>{date(row.entry_date)}</td>
@@ -301,9 +323,10 @@ export default function OwnerDashboard() {
                       <td style={styles.td}>{number(row.material_consumed_qty)}</td>
                       <td style={styles.td}>{row.contractor_name || "—"}</td>
                       <td style={styles.td}>WO-{row.work_order_id}</td>
+                      <td style={styles.td}>{row.boq_summary || "—"}</td>
                       <td style={styles.td}>{row.remarks || "—"}</td>
                     </tr>)}
-                    {!filteredTransactions.length && <tr><td colSpan="7" style={{ ...styles.td, textAlign: "center", color: "#667085" }}>No consumption entries match the selected filters.</td></tr>}
+                    {!filteredTransactions.length && <tr><td colSpan="8" style={{ ...styles.td, textAlign: "center", color: "#667085" }}>No consumption entries match the selected filters.</td></tr>}
                   </tbody>
                 </table>
               </div>

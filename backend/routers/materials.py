@@ -635,15 +635,15 @@ def owner_material_overview():
                 "label": label,
             })
 
-        for row in siteMaterials:
+        for row in site_materials:
             workOrderItems = boqItemsByWorkOrder.get(row["work_order_id"], [])
             row["boq_items"] = workOrderItems
-            row["boq_items_summary"] = ", ".join(item["label"] for item in workOrderItems)
+            row["boq_summary"] = ", ".join(item["label"] for item in workOrderItems)
 
         for row in recent_consumption:
             workOrderItems = boqItemsByWorkOrder.get(row["work_order_id"], [])
             row["boq_items"] = workOrderItems
-            row["boq_items_summary"] = ", ".join(item["label"] for item in workOrderItems)
+            row["boq_summary"] = ", ".join(item["label"] for item in workOrderItems)
 
         return {
             "summary": {
