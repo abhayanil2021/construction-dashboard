@@ -716,6 +716,10 @@ export default function EngineerWorkOrders() {
                                     style={{
                                         marginTop: 0,
                                         marginBottom: "8px",
+                                        color: "#0f172a",
+                                        fontSize: "clamp(28px, 4vw, 42px)",
+                                        fontWeight: 700,
+                                        lineHeight: 1.2,
                                     }}
                                 >
                                     Work Order #{selectedWorkOrder.id}
@@ -753,7 +757,17 @@ export default function EngineerWorkOrders() {
                         />
 
                         {/* WORK ORDER DETAILS */}
-                        <h2>Work Order Details</h2>
+                        <h2
+                            style={{
+                                margin: "0 0 20px",
+                                color: "#0f172a",
+                                fontSize: "24px",
+                                fontWeight: 700,
+                                lineHeight: 1.25,
+                            }}
+                        >
+                            Work Order Details
+                        </h2>
 
                         <div
                             style={{
@@ -810,6 +824,10 @@ export default function EngineerWorkOrders() {
                             <h2
                                 style={{
                                     margin: "0 0 20px 0",
+                                    color: "#0f172a",
+                                    fontSize: "24px",
+                                    fontWeight: 700,
+                                    lineHeight: 1.25,
                                 }}
                             >
                                 BOQ Items
