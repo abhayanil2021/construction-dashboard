@@ -608,6 +608,43 @@ def owner_material_overview():
             dict(row) for row in cursor.fetchall()
         ]
 
+        cursor.execute("""
+            SELECT generated_work_order_id,
+            sl_no,
+            description,
+            unit,
+            quantity
+            FROM generated_work_order_items
+            ORDER BY id
+            """)
+
+        boqItemsByWorkOrder = {}
+
+        for itemRow in cursor.fetchall():
+
+            workorderId = itemRow["generated_work_order_id"]
+            slNo = str(itemRow["sl_no"] or "").strip()
+            description = str(itemRow["description"] or "").strip()
+            label = f"{slNo} - {description}" if slNo and description else (description or slNo or "BOQ Item")
+
+            boqItemsByWorkOrder.setdefault(workorderId, []).append({
+                "sl_no": slNo,
+                "description": description,
+                "unit": str(itemRow["unit"] or "").strip(),
+                "quantity": itemRow["quantity"],
+                "label": label,
+            })
+
+        for row in site_materials:
+            workOrderItems = boqItemsByWorkOrder.get(row["work_order_id"], [])
+            row["boq_items"] = workOrderItems
+            row["boq_summary"] = ", ".join(item["label"] for item in workOrderItems)
+
+        for row in recent_consumption:
+            workOrderItems = boqItemsByWorkOrder.get(row["work_order_id"], [])
+            row["boq_items"] = workOrderItems
+            row["boq_summary"] = ", ".join(item["label"] for item in workOrderItems)
+
         return {
             "summary": {
                 "project_count": (
