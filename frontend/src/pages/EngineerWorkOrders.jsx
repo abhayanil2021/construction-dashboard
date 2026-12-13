@@ -1411,20 +1411,6 @@ export default function EngineerWorkOrders() {
                     margin: "0 auto",
                 }}
             >
-                <button
-                    type="button"
-                    onClick={() => navigate("/engineer")}
-                    style={{
-                        padding: "10px 18px",
-                        borderRadius: "6px",
-                        border: "1px solid #cbd5e1",
-                        background: "white",
-                        cursor: "pointer",
-                    }}
-                >
-                    ← Dashboard
-                </button>
-
                 <h1 style={{ marginTop: "25px", marginBottom: "10px", fontSize: "32px", lineHeight: 1.2, fontWeight: 700, letterSpacing: "-0.6px", color: "#0f172a" }}>
                     Pending Work Orders
                 </h1>
