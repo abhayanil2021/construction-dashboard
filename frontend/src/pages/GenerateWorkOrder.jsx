@@ -881,7 +881,7 @@ const styles = {
     metaValue: { color: "#111827", fontSize: "18px", overflowWrap: "anywhere" },
     metaSubtext: { color: "#64748b", fontSize: "13px" },
     card: { background: "#fff", border: "1px solid #ddd", borderRadius: "12px", padding: "25px", marginTop: "25px", marginBottom: "25px" },
-    heading: { textAlign: "center", marginTop: 0, marginBottom: "30px" },
+    heading: { textAlign: "center", marginTop: 0, marginBottom: "30px", color: "#0f172a", fontSize: "24px", fontWeight: 700, lineHeight: 1.25 },
     formGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "25px", alignItems: "start" },
     label: { display: "flex", flexDirection: "column", gap: "8px", fontWeight: "600" },
     input: { width: "100%", boxSizing: "border-box", padding: "14px", border: "1px solid #999", borderRadius: "4px", fontSize: "16px", marginTop: "10px" },
