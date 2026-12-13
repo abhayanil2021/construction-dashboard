@@ -43,6 +43,7 @@ export default function AdminDashboard() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionStorage.getItem("token") || ""}`,
           },
         }
       );
