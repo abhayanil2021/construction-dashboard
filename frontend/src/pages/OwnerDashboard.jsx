@@ -74,8 +74,26 @@ export default function OwnerDashboard() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/owner/material-overview`, { cache: "no-store" });
+      const token = sessionStorage.getItem("token");
+      if (!token) {
+        sessionStorage.clear();
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      const response = await fetch(`${API_BASE}/owner/material-overview`, {
+        cache: "no-store",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
       const result = await response.json();
+      if (response.status === 401) {
+        sessionStorage.clear();
+        navigate("/login", { replace: true });
+        return;
+      }
       if (!response.ok) throw new Error(result.detail || "Could not load owner dashboard");
       setData(result);
     } catch (err) {
