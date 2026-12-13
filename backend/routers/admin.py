@@ -43,7 +43,10 @@ def reset_company_data(request: Request):
             cursor.execute(f'DELETE FROM "{table_name.replace(chr(34), chr(34) + chr(34))}"')
             deleted_rows[table_name] = cursor.rowcount
 
-        if tables_to_clear:
+        cursor.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'"
+        )
+        if tables_to_clear and cursor.fetchone():
             placeholders = ",".join("?" for _ in tables_to_clear)
             cursor.execute(
                 f"""
