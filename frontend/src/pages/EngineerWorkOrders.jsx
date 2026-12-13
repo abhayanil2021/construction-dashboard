@@ -990,6 +990,10 @@ export default function EngineerWorkOrders() {
                                 style={{
                                     marginTop: 0,
                                     marginBottom: "20px",
+                                    color: "#0f172a",
+                                    fontSize: "24px",
+                                    fontWeight: 700,
+                                    lineHeight: 1.25,
                                 }}
                             >
                                 Materials Required
@@ -1146,6 +1150,10 @@ export default function EngineerWorkOrders() {
                             <h2
                                 style={{
                                     margin: "0 0 20px 0",
+                                    color: "#0f172a",
+                                    fontSize: "24px",
+                                    fontWeight: 700,
+                                    lineHeight: 1.25,
                                 }}
                             >
                                 Workers
