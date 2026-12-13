@@ -230,18 +230,13 @@ export default function OwnerDashboard() {
                   <h2 style={{ ...styles.sectionTitle, marginBottom: 4 }}>Central inventory</h2>
                   <div style={styles.muted}>Current quantity in the shared materials inventory. This is not a purchase-receipt ledger.</div>
                 </div>
-                <button style={{ ...styles.button, position: "absolute", right: 0 }} onClick={() => downloadCsv(filteredInventory.map((m) => ({ 
-                  Material: m.name,
-                  Unit: m.unit,
-                  "Available quantity": m.quantity
-                })), "owner-central-inventory.csv")}>Export CSV</button>
-              </div>
+                </div>
               <div style={styles.tableWrap}>
                 <table style={styles.table}>
-                  <thead><tr>{["Material", "Unit", "Available quantity"].map((h) => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
+                  <thead><tr>{["Material"].map((h) => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
                   <tbody>
                     {inventoryPageRows.map((row) => <tr key={row.id}>
-                      <td style={styles.td}>{row.name}</td><td style={styles.td}>{row.unit || "—"}</td><td style={styles.td}>{number(row.quantity)}</td>
+                      <td style={styles.td}>{row.name}</td>
                     </tr>)}
                     {!filteredInventory.length && <tr><td colSpan="3" style={{ ...styles.td, textAlign: "center", color: "#667085" }}>No inventory materials match this search.</td></tr>}
                   </tbody>
