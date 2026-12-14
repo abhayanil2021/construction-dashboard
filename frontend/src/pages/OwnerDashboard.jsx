@@ -41,6 +41,50 @@ function TablePagination({ page, setPage, total }) {
 
 const date = (value) => value ? new Date(value).toLocaleDateString("en-IN") : "—";
 
+function toIsoDate(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  const isoMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+  const dmyMatch = text.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+  if (dmyMatch) return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return "";
+  const yyyy = parsed.getFullYear();
+  const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+  const dd = String(parsed.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function matchesDateFilter(day, fromDate, toDate) {
+  if (!fromDate && !toDate) return true;
+  if (!day) return false;
+  if (fromDate && day < fromDate) return false;
+  if (toDate && day > toDate) return false;
+  return true;
+}
+
+function matchesWorkOrderDateFilter(row, fromDate, toDate) {
+  if (!fromDate && !toDate) return true;
+
+  const start = toIsoDate(row.start_date);
+  const end = toIsoDate(row.end_date);
+  const created = toIsoDate(row.created_at);
+  const approved = toIsoDate(row.approved_at);
+  const lastConsumed = toIsoDate(row.last_consumption_date);
+
+  if (start || end) {
+    const rangeStart = start || end;
+    const rangeEnd = end || start;
+    if (fromDate && rangeEnd < fromDate) return false;
+    if (toDate && rangeStart > toDate) return false;
+    return true;
+  }
+
+  const fallbackDay = created || approved || lastConsumed;
+  return matchesDateFilter(fallbackDay, fromDate, toDate);
+}
+
 function downloadCsv(rows, filename) {
   if (!rows.length) return;
   const headers = Object.keys(rows[0]);
@@ -114,12 +158,13 @@ export default function OwnerDashboard() {
   const filteredSiteMaterials = useMemo(() => (data?.site_materials || []).filter((row) => {
     const projectMatch = projectFilter === "all" || row.project_id === projectFilter;
     const materialMatch = materialFilter === "all" || String(row.material_id) === materialFilter;
+    const dateMatch = matchesWorkOrderDateFilter(row, fromDate, toDate);
     const query = search.trim().toLowerCase();
     const searchMatch = !query || [
       row.project_name, row.project_id, row.location, row.material_name, row.contractor_name, row.work_order_id, row.status, row.boq_summary
     ].some((value) => String(value ?? "").toLowerCase().includes(query));
-    return projectMatch && materialMatch && searchMatch;
-  }), [data, projectFilter, materialFilter, search]);
+    return projectMatch && materialMatch && dateMatch && searchMatch;
+  }), [data, projectFilter, materialFilter, search, fromDate, toDate]);
 
   const filteredInventory = useMemo(() => (data?.inventory || []).filter((row) => {
     const query = search.trim().toLowerCase();
@@ -131,13 +176,13 @@ export default function OwnerDashboard() {
     const materialMatch = materialFilter === "all" || String(row.material_id) === materialFilter;
     const query = search.trim().toLowerCase();
 
-    const day = String(row.entry_date || "").slice(0, 10);
-    const date = (!fromDate || day >= fromDate) && (!toDate || day <= toDate);
+    const day = toIsoDate(row.entry_date);
+    const dateMatch = matchesDateFilter(day, fromDate, toDate);
 
     const searchMatch = !query || [
       row.project_name, row.project_id, row.location, row.material_name, row.contractor_name, row.remarks, row.work_order_id, row.boq_summary
     ].some((value) => String(value ?? "").toLowerCase().includes(query));
-    return projectMatch && materialMatch && searchMatch && date;
+    return projectMatch && materialMatch && searchMatch && dateMatch;
   }), [data, projectFilter, materialFilter, search, fromDate, toDate]);
 
   useEffect(() => {
@@ -226,20 +271,56 @@ export default function OwnerDashboard() {
             <section style={{ ...styles.panel, marginBottom: 18 }}>
               <h2 style={styles.sectionTitle}>Find a site, material or contractor</h2>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
-                <select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} style={styles.control}>
-                  <option value="all">All sites</option>
-                  {(data.projects || []).map((project) => <option key={project.project_id} value={project.project_id}>{project.project_name || project.project_id} — {project.project_id}</option>)}
-                </select>
-                <select value={materialFilter} onChange={(e) => setMaterialFilter(e.target.value)} style={styles.control}>
-                  <option value="all">All materials</option>
-                  {materialOptions.map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}
-                </select>
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search site, material, contractor, WO…" style={styles.control} />
-
-                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} style={styles.control} aria-label="From Date" />
-                <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} style={styles.control} aria-label="To Date" />
+                <div>
+                  <label style={{ ...styles.label, display: "block", marginBottom: 4 }}>Site</label>
+                  <select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} style={styles.control}>
+                    <option value="all">All sites</option>
+                    {(data.projects || []).map((project) => <option key={project.project_id} value={project.project_id}>{project.project_name || project.project_id} — {project.project_id}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ ...styles.label, display: "block", marginBottom: 4 }}>Material</label>
+                  <select value={materialFilter} onChange={(e) => setMaterialFilter(e.target.value)} style={styles.control}>
+                    <option value="all">All materials</option>
+                    {materialOptions.map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ ...styles.label, display: "block", marginBottom: 4 }}>Search</label>
+                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search site, material, contractor, WO…" style={styles.control} />
+                </div>
+                <div>
+                  <label style={{ ...styles.label, display: "block", marginBottom: 4 }}>From Date</label>
+                  <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} style={styles.control} aria-label="From Date" />
+                </div>
+                <div>
+                  <label style={{ ...styles.label, display: "block", marginBottom: 4 }}>To Date</label>
+                  <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} style={styles.control} aria-label="To Date" />
+                </div>
               
               </div>
+              {(projectFilter !== "all" || materialFilter !== "all" || search || fromDate || toDate) && (
+                <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProjectFilter("all");
+                      setMaterialFilter("all");
+                      setSearch("");
+                      setFromDate("");
+                      setToDate("");
+                    }}
+                    style={{
+                      ...styles.button,
+                      background: "#fff",
+                      color: "#10182d",
+                      borderColor: "#d0d5dd",
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              )}
             </section>
 
             <section style={{ ...styles.panel, marginBottom: 18 }}>
@@ -292,7 +373,14 @@ export default function OwnerDashboard() {
                       <td style={styles.td}><strong>{row.project_name || row.project_id}</strong><div style={styles.muted}>{row.project_id}{row.location ? ` · ${row.location}` : ""}</div></td>
                       <td style={styles.td}>{row.material_name}<div style={styles.muted}>{row.unit || "—"}</div></td>
                       <td style={styles.td}>{row.contractor_name || "—"}</td>
-                      <td style={styles.td}>WO-{row.work_order_id}</td>
+                      <td style={styles.td}>
+                        WO-{row.work_order_id}
+                        {(row.start_date || row.end_date) && (
+                          <div style={styles.muted}>
+                            {row.start_date ? date(row.start_date) : "—"} – {row.end_date ? date(row.end_date) : "—"}
+                          </div>
+                        )}
+                      </td>
                       <td style={styles.td}>{row.boq_summary || "—"}</td>
                       <td style={styles.td}>{row.status || "—"}</td>
                       <td style={styles.td}>{number(row.allocated_quantity)}</td>
