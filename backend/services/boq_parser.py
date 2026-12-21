@@ -627,7 +627,7 @@ def _boq_convert_pdf_to_xlsx(pdf_path: str) -> str:
                 f"PDF has {len(pdf.pages)} pages, which exceeds the 50-page limit for BOQ uploads."
             )
         
-        for padeIdx, page in enumerate(pdf.pages):
+        for pageIdx, page in enumerate(pdf.pages):
             tables = page.extract_tables() or []
             for table in tables:
                 for row in table:
@@ -646,7 +646,7 @@ def _boq_convert_pdf_to_xlsx(pdf_path: str) -> str:
                 if _boq_find_header(pd.DataFrame(padded)) is not None:
                     header_found = True
 
-            if padeIdx >= 4 and not headerFound:
+            if pageIdx >= 4 and not headerFound:
                 raise ValueError(
                     "Could not detect standard BOQ columns (Sl. No., Description, Unit, Qty, Rate, Amount) in the first 5 pages of this PDF."
                 )
