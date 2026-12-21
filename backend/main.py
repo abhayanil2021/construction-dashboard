@@ -38,7 +38,7 @@ async def log_slow_requests(request: Request, call_next):
     response.headers["X-Response-Time-ms"] = f"{elapsed_ms:.0f}"
     return response
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health_check():
     return {"status": "ok"}
 
