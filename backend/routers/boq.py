@@ -3,6 +3,7 @@ import sqlite3
 import numpy as np
 import pandas as pd
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from services.boq_parser import _boq_convert_pdf_to_xlsx
 
 from core.config import DATABASE_PATH
 from services.boq_parser import (
@@ -37,7 +38,11 @@ async def upload_boq(project_id: str, file: UploadFile = File(...)):
 
     original_filename = safe_filename
 
+
     try:
+
+        if file_path.lower().endswith(".pdf"):
+            file_path = _boq_convert_pdf_to_xlsx(file_path)
 
         file_path = _boq_make_xls_readable(file_path)
         stored_filename = os.path.basename(file_path)
