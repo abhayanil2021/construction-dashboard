@@ -100,7 +100,7 @@ export default function BoqPage({ selectionMode = false }) {
   }, [projectId]);
 
   const uploadBoq = async () => {
-    if (!file) return alert("Choose an Excel BOQ file first.");
+    if (!file) return alert("Choose an Excel or PDF BOQ file first.");
     try {
       setLoading(true);
       const formData = new FormData();
@@ -190,7 +190,7 @@ export default function BoqPage({ selectionMode = false }) {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
             <div>
               <h2 style={{ margin: 0, fontSize: "18px", color: "#172033" }}>{boqUploaded ? "Current BOQ workbook" : "Upload a BOQ workbook"}</h2>
-              <p style={{ margin: "5px 0 0", color: "#667085", fontSize: "14px" }}>Excel files only: .xlsx, .xls, .xlsm or .xlsb</p>
+              <p style={{ margin: "5px 0 0", color: "#667085", fontSize: "14px" }}>Supported formats only: .xlsx, .xls, .xlsm, .xlsb or .pdf</p>
             </div>
           </div>
           {boqUploaded && (
@@ -199,7 +199,7 @@ export default function BoqPage({ selectionMode = false }) {
             </div>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            <input type="file" accept=".xlsx,.xls,.xlsm,.xlsb" onChange={(event) => setFile(event.target.files?.[0] || null)} disabled={loading} style={{ maxWidth: "100%", padding: "8px", border: "1px solid #d0d5dd", borderRadius: "7px", background: "#fff" }} />
+            <input type="file" accept=".xlsx,.xls,.xlsm,.xlsb,.pdf" onChange={(event) => setFile(event.target.files?.[0] || null)} disabled={loading} style={{ maxWidth: "100%", padding: "8px", border: "1px solid #d0d5dd", borderRadius: "7px", background: "#fff" }} />
             <button onClick={uploadBoq} disabled={loading || !file} style={{ ...ui.button, opacity: loading || !file ? 0.5 : 1, cursor: loading || !file ? "not-allowed" : "pointer" }}>{loading ? "Please wait..." : "Upload BOQ"}</button>
             {boqUploaded && <button onClick={deleteBoq} disabled={loading} style={{ ...ui.dangerButton, opacity: loading ? 0.55 : 1, cursor: loading ? "not-allowed" : "pointer" }}>Delete workbook</button>}
             {file && <span style={{ color: "#475467", fontSize: "13px", flexBasis: "100%" }}>Selected file: {file.name}</span>}

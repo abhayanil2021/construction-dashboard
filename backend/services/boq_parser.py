@@ -3,6 +3,7 @@ import re
 import numpy as np
 import pandas as pd
 from fastapi import HTTPException
+import pdfplumber
 
 from core.config import UPLOAD_FOLDER
 
@@ -545,10 +546,10 @@ def _boq_safe_filename(filename: str):
     if not name:
         raise HTTPException(status_code=400, detail="BOQ filename is required")
 
-    if not name.lower().endswith((".xlsx", ".xls", ".xlsm", ".xlsb")):
+    if not name.lower().endswith((".xlsx", ".xls", ".xlsm", ".xlsb", ".pdf")):
         raise HTTPException(
             status_code=400,
-            detail="Unsupported BOQ file type. Upload .xlsx, .xls, .xlsm, or .xlsb."
+            detail="Unsupported BOQ file type. Upload .xlsx, .xls, .xlsm, .xlsb, .pdf."
         )
 
     return name
@@ -615,6 +616,67 @@ def _boq_make_xls_readable(file_path: str) -> str:
             "corrupted. Save it again from Excel and retry."
         ) from exc
     return file_path
+
+def _boq_convert_pdf_to_xlsx(pdf_path: str) -> str:
+    extractedRows = []
+    headerFound = False
+
+    with pdfplumber.open(pdf_path) as pdf:
+        if len(pdf.pages) > 50:
+            raise ValueError(
+                f"PDF has {len(pdf.pages)} pages, which exceeds the 50-page limit for BOQ uploads."
+            )
+        
+        for pageIdx, page in enumerate(pdf.pages):
+            tables = page.extract_tables() or []
+            for table in tables:
+                for row in table:
+                    if not row:
+                        continue
+                    cleanedRow = [
+                        _boq_clean_text(cell) if cell is not None else ""
+                        for cell in row
+                    ]
+                    if any(cleanedRow):
+                        extractedRows.append(cleanedRow)
+
+            if not headerFound and extractedRows:
+                maxCols = max(len(r) for r in extractedRows)
+                padded = [r + [""] * (maxCols - len(r)) for r in extractedRows]
+                if _boq_find_header(pd.DataFrame(padded)) is not None:
+                    header_found = True
+
+            if pageIdx >= 4 and not headerFound:
+                raise ValueError(
+                    "Could not detect standard BOQ columns (Sl. No., Description, Unit, Qty, Rate, Amount) in the first 5 pages of this PDF."
+                )
+
+    if not extractedRows:
+        raise ValueError(
+            "No tabular BOQ rows could be extracted from this PDF. "
+            "Ensure the PDF contains selectable table data (not a scanned image)."
+        )
+
+    maxCols = max(len(r) for r in extractedRows)
+    paddedRows = [r + [""] * (maxCols - len(r)) for r in extractedRows]
+
+    df  = pd.DataFrame(paddedRows)
+    if _boq_find_header(df) is None:
+        raise ValueError(
+            "Could not detect standard BOQ columns (Sl. No., Description, Unit, Qty, Rate, Amount) in the uploaded PDF."
+        )
+
+    xlsxPath = os.path.splitext(pdf_path)[0] + ".xlsx"
+    with pd.ExcelWriter(xlsxPath, engine="openpyxl") as writer:
+        df.to_excel(writer, sheet_name="BOQ", index=False, header=False)
+
+    try:
+        os.remove(pdf_path)
+    except:
+        pass
+
+    return xlsxPath
+
 
 def _boq_choose_primary_sheet(file_path: str, sheet_names: list[str]):
     """Choose the sheet containing the BOQ even if it is not named BOQ."""
