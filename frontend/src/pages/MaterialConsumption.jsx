@@ -726,6 +726,7 @@ const deleteAllEntries = async () => {
         <h2
           style={{
             marginTop: 0,
+            color: "#0f172a",
           }}
         >
           New Material Consumption Entry
@@ -741,6 +742,7 @@ const deleteAllEntries = async () => {
               display: "block",
               fontWeight: 600,
               marginBottom: "8px",
+              color: "#334155",
             }}
           >
             Date
@@ -760,6 +762,9 @@ const deleteAllEntries = async () => {
                 "1px solid #cbd5e1",
               borderRadius: "8px",
               fontSize: "15px",
+              background: "#ffffff",
+              color: "#111827",
+              colorScheme: "light",
             }}
           />
         </div>
@@ -922,6 +927,9 @@ const deleteAllEntries = async () => {
                                 "7px",
                               boxSizing:
                                 "border-box",
+                              background: "#ffffff",
+                              color: "#111827",
+                              colorScheme: "light",
                             }}
                           />
 
@@ -1000,6 +1008,7 @@ const deleteAllEntries = async () => {
         <h2
           style={{
             marginTop: 0,
+            color: "#0f172a",
           }}
         >
           Material Consumption History
