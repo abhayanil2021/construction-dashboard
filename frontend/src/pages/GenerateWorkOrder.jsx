@@ -895,9 +895,9 @@ const styles = {
     actions: { display: "flex", justifyContent: "flex-end", marginTop: "25px", marginBottom: "40px" },
     generateButton: { padding: "15px 28px", fontWeight: "bold", fontSize: "16px", cursor: "pointer" },
     overlay: { position: "fixed", inset: 0, zIndex: 9999, background: "rgba(15, 23, 42, 0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" },
-    modal: { background: "#fff", borderRadius: "14px", width: "min(450px, 100%)", padding: "28px", boxShadow: "0 20px 60px rgba(0,0,0,0.25)", textAlign: "center" },
+    modal: { background: "#fff", color: "#111827", borderRadius: "14px", width: "min(450px, 100%)", padding: "28px", boxShadow: "0 20px 60px rgba(0,0,0,0.25)", textAlign: "center" },
     modalIcon: { fontSize: "44px", fontWeight: "bold" },
-    modalTitle: { margin: "12px 0" },
+    modalTitle: { margin: "12px 0", color: "#0f172a" },
     modalMessage: { color: "#475569", lineHeight: 1.5 },
     modalButton: { marginTop: "18px", padding: "12px 28px", border: "none", borderRadius: "8px", background: "#111a2e", color: "#fff", cursor: "pointer", fontWeight: "bold" },
 };
